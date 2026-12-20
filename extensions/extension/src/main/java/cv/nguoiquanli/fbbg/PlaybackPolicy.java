@@ -14,6 +14,17 @@ final class PlaybackPolicy {
         || s.contains("story") || s.contains("stories") || s.contains("comment");
   }
 
+  // A feed launch can keep the source label after entering a full-page viewer.
+  // Never admit a feed card based on its label alone.
+  static boolean fullFeedBinding(String origin, int videoWidth, int videoHeight,
+      int pageHeight, int pagerHeight, int rootHeight, int pagerWidth, int rootWidth) {
+    if (origin == null || rootWidth <= 0 || rootHeight <= 0) return false;
+    String s = origin.toLowerCase(Locale.ROOT);
+    if (!s.contains("feed_unit") || preview(s.replace("feed_unit", ""))) return false;
+    return videoWidth >= .85 * rootWidth && videoHeight >= .65 * rootHeight
+        && feedPage("feed", pageHeight, pagerHeight, rootHeight, pagerWidth, rootWidth);
+  }
+
   static boolean viewer(String origin, int width, int height, int rootWidth, int rootHeight) {
     if (preview(origin) || rootWidth <= 0 || rootHeight <= 0
         || width < rootWidth * .75 || height < rootHeight * .20) return false;
@@ -41,6 +52,14 @@ final class PlaybackPolicy {
     if (direction * delta >= viewport * .65 && direction * delta <= viewport * 1.35)
       return delta;
     return top + height / 2 - viewport / 2 + direction * height;
+  }
+
+  // Only correct a stalled move while the original binding still owns the center.
+  static int remainingStep(int requested, int originalTop, int currentTop) {
+    int moved = originalTop - currentTop;
+    if (requested == 0 || (long) moved * requested < 0
+        || Math.abs(moved) >= Math.abs(requested) / 2) return 0;
+    return requested - moved;
   }
 
   /** One initial play plus one bounded retry per centered binding. */

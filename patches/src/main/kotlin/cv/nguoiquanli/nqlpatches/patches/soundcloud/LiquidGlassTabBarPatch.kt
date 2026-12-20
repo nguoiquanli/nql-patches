@@ -12,7 +12,7 @@ private const val LIQUID_GLASS_HOOK = "Lcv/nguoiquanli/nqlpatches/extension/soun
 @Suppress("unused")
 val liquidGlassTabBarPatch = bytecodePatch(
     name = "Liquid glass tab bar",
-    description = "Replaces SoundCloud's bottom navigation bar and mini-player with a full-width Liquid Glass bar featuring real-time backdrop blur, refraction and RGB dispersion.",
+    description = "Styles SoundCloud's bottom navigation and mini-player with lightweight translucent capsules and an animated tab indicator.",
     default = true,
 ) {
     compatibleWith(soundcloud)

@@ -40,7 +40,7 @@
 | **Hide settings items** | Choose which rows to hide in SoundCloud Settings from Patch Menu. |
 | **Home in Android Auto** | Fills the car Home tab with regular cover tiles from the phone's Home, using the app's existing account. Tracks, mixes and artists play; playlists and albums open. Publishes the real playback queue for Up next, with queue item selection. Falls back to SoundCloud's original car Home if the phone Home cannot load. |
 | **Home title** | Set a custom Home toolbar title in Patch Menu or use the localized default. |
-| **Liquid glass tab bar** | Replaces SoundCloud's bottom navigation bar and mini-player with a full-width Liquid Glass bar featuring real-time backdrop blur, refraction and RGB dispersion. |
+| **Liquid glass tab bar** | Styles SoundCloud's bottom navigation and mini-player with lightweight translucent capsules and an animated tab indicator. |
 | **Patch Menu** | Adds a separate group at the top of Settings for configuring installed SoundCloud patches. |
 | **Realtime miniplayer audio visualizer** | Real-time audio visualizer using Fast Fourier Transform frequency analysis to react to music, bass, and rhythm. |
 | **Remove ads and upsells** | Stops SoundCloud from requesting audio/display ads and hides Go upsell prompts. Does not change the account's plan, features or entitlements. |

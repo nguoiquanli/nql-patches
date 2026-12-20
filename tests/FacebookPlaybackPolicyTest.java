@@ -26,6 +26,19 @@ public final class FacebookPlaybackPolicyTest {
     check(PlaybackPolicy.pageDelta(1, 2100, 60, 1980, 1050) == 1980);
     check(PlaybackPolicy.pageDelta(-1, 2100, 60, 1980, 1050) == -1980);
 
+    check(PlaybackPolicy.fullFeedBinding("fb_shorts_in_feed_unit", 1080, 1980,
+        2100, 2100, 2400, 1080, 1080));
+    for (String origin : new String[]{"feed_unit_preview", "feed_unit_inline",
+        "feed_unit_carousel", "story_feed_unit", "feed_unit_comment", null})
+      check(!PlaybackPolicy.fullFeedBinding(origin, 1080, 1980, 2100, 2100, 2400, 1080, 1080));
+    check(!PlaybackPolicy.fullFeedBinding("feed_unit", 1080, 600, 2100, 2100, 2400, 1080, 1080));
+    check(!PlaybackPolicy.fullFeedBinding("feed_unit", 1080, 1980, 2100, 2100, 2400, 480, 1080));
+    check(PlaybackPolicy.remainingStep(2000, 30, 30) == 2000);
+    check(PlaybackPolicy.remainingStep(2000, 30, -170) == 1800);
+    check(PlaybackPolicy.remainingStep(-2000, 30, 230) == -1800);
+    check(PlaybackPolicy.remainingStep(2000, 30, -1970) == 0);
+    check(PlaybackPolicy.remainingStep(2000, 30, 50) == 0);
+
     PlaybackPolicy.Requests requests = new PlaybackPolicy.Requests();
     Object first = new Object(), replacement = new Object();
     check(requests.take(first, "B", 200));

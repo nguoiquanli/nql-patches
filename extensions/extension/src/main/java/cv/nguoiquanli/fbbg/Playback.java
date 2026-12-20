@@ -72,7 +72,7 @@ final class Playback {
     }
     for (Object candidate : new ArrayList<>(candidates.keySet())) {
       Candidate binding = candidates.get(candidate);
-      if (binding == null || PlaybackPolicy.preview(binding.origin)
+      if (binding == null || (PlaybackPolicy.preview(binding.origin) && !next.fullFeedViewer(candidate))
           || !releasedMedia.equals(identity(candidate))) continue;
       if (Boolean.TRUE.equals(invoke(playing, candidate))) {
         String media = releasedMedia;
@@ -543,7 +543,9 @@ final class Playback {
   }
 
   private boolean eligible(Object target, Candidate c, View bound, Rect bounds) {
-    if (c == null || PlaybackPolicy.preview(c.origin)) return false;
+    if (c == null) return false;
+    boolean feedViewer = PlaybackPolicy.preview(c.origin) && next.fullFeedViewer(target);
+    if (PlaybackPolicy.preview(c.origin) && !feedViewer) return false;
     // Never open a new session for a preloader while the activity is leaving.
     if (background) {
       if (target == player && syncIdentity()) return true;
@@ -555,7 +557,7 @@ final class Playback {
     if (!foregroundSettled()) return target == player && syncIdentity();
     if (bound == null || bounds.isEmpty()) return false;
     View root = bound.getRootView();
-    return PlaybackPolicy.viewer(c.origin, bounds.width(), bounds.height(),
+    return PlaybackPolicy.viewer(feedViewer ? "feed" : c.origin, bounds.width(), bounds.height(),
         root.getWidth(), root.getHeight());
   }
 
@@ -582,7 +584,8 @@ final class Playback {
     boolean checkForeground = foregroundSettled();
     if (player != null) {
       Candidate current = candidates.get(player);
-      if (current != null && PlaybackPolicy.preview(current.origin)) select(null, null);
+      if (current != null && PlaybackPolicy.preview(current.origin) && !next.fullFeedViewer(player))
+        select(null, null);
     }
     if (checkForeground && player != null) {
       View currentView = boundView(player);

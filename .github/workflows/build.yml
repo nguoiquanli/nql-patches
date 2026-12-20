@@ -26,6 +26,12 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+      - name: Test Facebook viewer and pager transitions
+        run: |
+          src=extensions/extension/src/main/java/cv/nguoiquanli/fbbg
+          javac -d "$RUNNER_TEMP" "$src"/{PlaybackPolicy,PagerMotion}.java tests/Facebook{PlaybackPolicy,PagerMotion}Test.java
+          java -cp "$RUNNER_TEMP" cv.nguoiquanli.fbbg.FacebookPlaybackPolicyTest
+          java -cp "$RUNNER_TEMP" cv.nguoiquanli.fbbg.FacebookPagerMotionTest
       - name: Compile extensions and build unsigned patch bundle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

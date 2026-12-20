@@ -27,7 +27,8 @@ final class ReelNext {
   ViewGroup pagerFor(Object player) {
     Playback.Candidate c = playback.candidates.get(player);
     ViewGroup list = gesturePager(player);
-    if (list == null || isReel(c)) return list;
+    if (list == null) return null;
+    if (isReel(c) || fullFeedBinding(c, list)) return list;
     if (PlaybackPolicy.preview(c.origin)) return null;
     // The origin may change after recycling the first player. Keep the
     // same verified viewer while a confirmed page remains in that list.
@@ -38,6 +39,20 @@ final class ReelNext {
     return page != null && PlaybackPolicy.feedPage(c.origin, page.getHeight(), list.getHeight(),
         root.getHeight(), list.getWidth(), root.getWidth())
         && (list.canScrollVertically(1) || list.canScrollVertically(-1)) ? list : null;
+  }
+
+  private boolean fullFeedBinding(Playback.Candidate c, ViewGroup list) {
+    if (c == null || list == null || !centered(c, list)) return false;
+    View video = c.view.get(), page = pageIn(c, list), root = list.getRootView();
+    return video != null && page != null && video.isAttachedToWindow()
+        && PlaybackPolicy.fullFeedBinding(c.origin, video.getWidth(), video.getHeight(),
+            page.getHeight(), list.getHeight(), root.getHeight(), list.getWidth(), root.getWidth())
+        && (list == pendingPager || list == historyPager.get()
+            || list.canScrollVertically(1) || list.canScrollVertically(-1));
+  }
+
+  boolean fullFeedViewer(Object target) {
+    return fullFeedBinding(playback.candidates.get(target), gesturePager(target));
   }
 
   boolean nativeReelGesture() {
@@ -73,10 +88,12 @@ final class ReelNext {
     if (c == null || c.view == null) return null;
     View child = c.view.get();
     for (View at = child; at != null; ) {
-      if (at instanceof ViewGroup
+      if (at != child && at instanceof ViewGroup
           && at.getHeight() > 0
           && child != null
-          && child.getHeight() >= at.getHeight() * 0.9) {
+          && child.getHeight() >= at.getHeight() * 0.9
+          && at.getHeight() >= at.getRootView().getHeight() * .70
+          && at.getWidth() >= at.getRootView().getWidth() * .85) {
         for (Class<?> type = at.getClass(); type != null; type = type.getSuperclass()) {
           if (type.getName().equals("androidx.recyclerview.widget.RecyclerView"))
             return (ViewGroup) at;
@@ -93,8 +110,7 @@ final class ReelNext {
     return candidate != null
         && candidate.origin != null
         && candidate.origin.startsWith("fb_shorts_")
-        && !candidate.origin.endsWith("_feed_unit")
-        && !candidate.origin.contains("preview");
+        && !PlaybackPolicy.preview(candidate.origin);
   }
 
   boolean showNavigation() {
@@ -234,7 +250,8 @@ final class ReelNext {
   private String waitReason;
   private volatile Object startingPlayer;
   private volatile String startingId;
-  private int direction, scrollDelta;
+  private int direction, scrollDelta, originalTop;
+  private WeakReference<View> originalPage = new WeakReference<>(null);
   private volatile boolean scrolled;
   private volatile boolean returning;
   private volatile WeakReference<Object> retired = new WeakReference<>(null);
@@ -378,6 +395,7 @@ final class ReelNext {
   void cancel() {
     clearStarting();
     pendingPager = null;
+    originalPage.clear();
     requests.clear();
     previousPlayer = null;
     previousId = null;
@@ -389,7 +407,8 @@ final class ReelNext {
     if (pager == null || !pager.isAttachedToWindow() || pager.getHeight() <= 0) return false;
     View page = pageIn(binding, pager);
     int center = pager.getHeight() / 2;
-    return page != null && page.getTop() <= center && page.getBottom() > center;
+    return page != null && page.getVisibility() == View.VISIBLE
+        && page.getY() <= center && page.getY() + page.getHeight() > center;
   }
 
   private boolean sourceCentered() {
@@ -417,7 +436,7 @@ final class ReelNext {
       return;
     }
     long sinceScroll = SystemClock.elapsedRealtime() - scrolledAt;
-    if (!returning && (scrolled ? sinceScroll >= 3200 : elapsed >= 1800)) {
+    if (!returning && (scrolled ? sinceScroll >= 5000 : elapsed >= 3500)) {
       android.util.Log.w(FacebookModule.TAG, "Skip timeout direction=" + direction
           + " feed=" + feedMove + " notified=" + notified + " stage=" + waitReason
           + " sourceCentered=" + sourceCentered() + " children=" + pendingPager.getChildCount());
@@ -441,7 +460,21 @@ final class ReelNext {
       playback.mod.trace("Applied pending layout to background Reels pager");
     }
     if (!scrolled) {
-      if (!pager.canScrollVertically(direction)) return;
+      if (!pager.canScrollVertically(direction)) {
+        // A stopped RecyclerView may still be waiting for its next adapter layout.
+        if (!refreshed && elapsed >= 350) {
+          refreshed = true;
+          wakePager(pager);
+          pager.forceLayout();
+          layoutPager(pager);
+        }
+        return;
+      }
+      refreshed = false;
+      View source = pageIn(playback.candidates.get(previousPlayer), pager);
+      if (source == null || !sourceCentered()) return;
+      originalPage = new WeakReference<>(source);
+      originalTop = source.getTop();
       scrollDelta = pageStep(pager, direction);
       scrolled = true;
       if (!stopOutgoing(null)) {
@@ -456,7 +489,7 @@ final class ReelNext {
       return;
     }
     // Stopped activities can miss a layout pass after RecyclerView recycles
-    // the initial prefetched page. Refresh once, without scrolling twice.
+    // the initial prefetched page. Only correct the unconsumed part of a stalled move.
     if (!returning && !refreshed && sinceScroll >= 550) {
       refreshed = true;
       wakePager(pager);
@@ -471,6 +504,17 @@ final class ReelNext {
         pager.forceLayout();
         layoutPager(pager);
       }
+      View source = originalPage.get();
+      if (source != null && sourceCentered()
+          && source == pageIn(playback.candidates.get(previousPlayer), pager)
+          && pager.canScrollVertically(direction)) {
+        int remainder = PlaybackPolicy.remainingStep(scrollDelta, originalTop, source.getTop());
+        if (remainder != 0) {
+          scroll(pager, remainder);
+          wakePager(pager);
+          return;
+        }
+      }
     }
     Object target = null;
     String id = null;
@@ -480,7 +524,7 @@ final class ReelNext {
     for (Map.Entry<Object, Playback.Candidate> entry :
         new ArrayList<>(playback.candidates.entrySet())) {
       if (!centered(entry.getValue(), pager)) continue;
-      if (PlaybackPolicy.preview(entry.getValue().origin)) {
+      if (PlaybackPolicy.preview(entry.getValue().origin) && !fullFeedBinding(entry.getValue(), pager)) {
         waitReason = "preview";
         continue;
       }
