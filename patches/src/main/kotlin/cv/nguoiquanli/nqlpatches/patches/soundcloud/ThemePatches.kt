@@ -13,6 +13,9 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
@@ -103,10 +106,58 @@ val soundCloudMenuPatch = bytecodePatch(
         }.singleOrNull() ?: error("Cannot safely identify SoundCloud Application.super.onCreate()")
         startup.addInstructions(superIndex + 1,
             "invoke-static/range {v$receiver .. v$receiver}, $OPTIONS->startup(Landroid/app/Application;)V")
+        // Invoke the same composable as the first settings link, with a private
+        // argument frame. The host supplies the chevron, spacing, ripple and theme.
+        val settings = mutableClassDefBy("${APP_ROOT}settings/main/SettingsScreenKt;")
+        val screen = settings.methods.singleOrNull { m ->
+            m.parameterTypes.any { it.toString().endsWith("/SettingsState;") } &&
+                m.returnType == "V" && m.implementation != null &&
+                m.instructions.any { ins ->
+                    ((ins as? ReferenceInstruction)?.reference as? MethodReference)?.definingClass ==
+                        "${APP_ROOT}ui/components/compose/actionlists/ActionListItemKt;"
+                }
+        }
+        val rowSite = screen?.instructions?.toList()?.withIndex()?.firstOrNull { (_, ins) ->
+            val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
+            ins.opcode == Opcode.INVOKE_STATIC_RANGE && ins is RegisterRangeInstruction &&
+                ref?.definingClass == "${APP_ROOT}ui/components/compose/actionlists/ActionListItemKt;" &&
+                ref.returnType == "V" && ref.parameterTypes.size == ins.registerCount &&
+                ref.parameterTypes.take(2).map { it.toString() } ==
+                    listOf("Ljava/lang/String;", "Lkotlin/jvm/functions/Function0;") &&
+                ref.parameterTypes.takeLast(3).map { it.toString() } ==
+                    listOf("Landroidx/compose/runtime/Composer;", "I", "I")
+        }
+        val nativeRow = if (screen != null && rowSite != null) {
+            val call = rowSite.value as RegisterRangeInstruction
+            val row = (call as ReferenceInstruction).reference as MethodReference
+            val types = row.parameterTypes.map { it.toString() }
+            val signature = types.joinToString("")
+            val last = types.lastIndex
+            val bridge = MutableMethod(ImmutableMethod(settings.type, "nqlSettingsRow",
+                types.map { ImmutableMethodParameter(it, emptySet(), null) }, "V", 0x9,
+                emptySet(), emptySet(), ImmutableMethodImplementation(types.size, emptyList(), emptyList(), emptyList())))
+            bridge.addInstructions(0, """
+                invoke-static {}, $OPTIONS->menuTitle()Ljava/lang/String;
+                move-result-object v0
+                const-class v1, Lkotlin/jvm/functions/Function0;
+                invoke-static {v1}, $OPTIONS->menuAction(Ljava/lang/Class;)Ljava/lang/Object;
+                move-result-object v1
+                check-cast v1, Lkotlin/jvm/functions/Function0;
+                const/16 v${last-1}, 0x0
+                invoke-static/range {v0 .. v$last}, ${row.definingClass}->${row.name}($signature)V
+                return-void
+            """.trimIndent())
+            settings.methods.add(bridge)
+            val start = call.startRegister
+            screen.addInstructions(rowSite.index,
+                "invoke-static/range {v$start .. v${start+last}}, ${settings.type}->nqlSettingsRow($signature)V")
+            true
+        } else false
         methodsOf("settings/main/SettingsFragment").single {
             it.name == "onCreateView" && it.returnType == VIEW_TYPE
         }.beforeReturn(Opcode.RETURN_OBJECT) { r ->
-            "invoke-static/range {v$r .. v$r}, $OPTIONS->wrap($VIEW_TYPE)$VIEW_TYPE\nmove-result-object v$r"
+            if (nativeRow) "invoke-static/range {v$r .. v$r}, $OPTIONS->bindSettings($VIEW_TYPE)V"
+            else "invoke-static/range {v$r .. v$r}, $OPTIONS->wrap($VIEW_TYPE)$VIEW_TYPE\nmove-result-object v$r"
         }
         for (bar in listOf("BottomTabBar", "BottomTabBarRestyle")) {
             val methods = runCatching { methodsOf("ui/components/navigations/$bar") }.getOrNull() ?: continue
@@ -224,17 +275,18 @@ val soundCloudMotionPatch = bytecodePatch(
                 ?: return@mapNotNull null
             method to command
         }
-        if (commands.any { it.second.endsWith("\$ShowPlayer;") } &&
-            commands.any { it.second.endsWith("\$HidePlayer;") }) {
-            commands.forEach { (method, command) ->
-                if (command.endsWith("\$HidePlayer;")) {
-                    method.addInstructionsWithLabels(0, """
-                        invoke-static/range {p0 .. p0}, $OPTIONS->repeatHide(Ljava/lang/Object;)Z
-                        move-result v0
-                        if-eqz v0, :hidePlayer
-                        return-void
-                    """.trimIndent(), ExternalLabel("hidePlayer", method.getInstruction(0)))
-                } else method.addInstructions(0, "invoke-static {}, $OPTIONS->resetHide()V")
+        // Observe the commands without dropping retries or changing the host's delay.
+        commands.forEach { (method, command) ->
+            val event = if (command.endsWith("\$HidePlayer;")) "beginHide" else "resetHide"
+            method.addInstructions(0, "invoke-static {}, $OPTIONS->$event()V")
+        }
+        val callbacks = runCatching { methodsOf("playback/ui/SlidingPlayerController\$1") }.getOrNull()
+        callbacks.orEmpty().filter { it.returnType == "V" && it.accessFlags and 8 == 0 }.forEach { method ->
+            when (method.parameterTypes.map { it.toString() }) {
+                listOf("I", VIEW_TYPE) -> method.addInstructions(0,
+                    "invoke-static/range {p1 .. p2}, $OPTIONS->sheetState(I$VIEW_TYPE)V")
+                listOf(VIEW_TYPE, "F") -> method.addInstructions(0,
+                    "invoke-static/range {p1 .. p2}, $OPTIONS->sheetSlide(${VIEW_TYPE}F)V")
             }
         }
         // Only the secondary artwork layer. Keep the actual artwork, pager and actions.
@@ -336,8 +388,7 @@ val soundCloudMotionPatch = bytecodePatch(
                     method.replaceInstruction(index, "invoke-static {v${ins.registerC}, v${ins.registerD}}, $OPTIONS->$target")
                 }
                 if (!callback) continue
-                // Negative sheet offsets still drive geometry above this point. Only the
-                // downstream expansion listeners receive the same clamped zero every frame.
+                // Keep every native slide callback, including the final collapsed state.
                 val clamp = code.indices.singleOrNull { i ->
                     val ref = (code[i] as? ReferenceInstruction)?.reference as? MethodReference
                     ref?.definingClass == "Ljava/lang/Math;" && ref.name == "max" && ref.returnType == "F"
@@ -346,16 +397,7 @@ val soundCloudMotionPatch = bytecodePatch(
                 } ?: continue
                 val value = (code[clamp+1] as OneRegisterInstruction).registerA
                 val field = code[clamp+2] as TwoRegisterInstruction
-                val scratch = field.registerA
                 val controller = field.registerB
-                if (value > 15 || scratch == controller || scratch == value || controller == value) continue
-                method.addInstructionsWithLabels(clamp+2, """
-                    invoke-static {v$controller, v$value}, $OPTIONS->repeatCollapsed(Ljava/lang/Object;F)Z
-                    move-result v$scratch
-                    if-eqz v$scratch, :dispatchSlide
-                    return-void
-                """.trimIndent(), ExternalLabel("dispatchSlide", method.getInstruction(clamp+2)))
-
                 // The host computes width/margin, then repeatedly builds view collections
                 // and writes identical dimensions. Skip only that block, before clamping.
                 fun refAt(i: Int) = (code.getOrNull(i) as? ReferenceInstruction)?.reference as? MethodReference

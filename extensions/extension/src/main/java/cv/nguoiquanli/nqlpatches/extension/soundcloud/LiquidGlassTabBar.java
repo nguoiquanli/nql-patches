@@ -1337,6 +1337,7 @@ public final class LiquidGlassTabBar {
 
         // ------------------------------------------------------------------ backdrop capture
 
+        private static final MiniPlayerVisualizer visualizer = new MiniPlayerVisualizer();
         private long settleAt, nextCapture;
         private int sheetY = Integer.MIN_VALUE, barY = Integer.MIN_VALUE;
         private final Runnable resumeCapture = this::resumeAfterMotion;
@@ -1760,7 +1761,7 @@ public final class LiquidGlassTabBar {
         /** Glass behind one mini-player capsule page. Every page has its own instance. */
         private final class MiniPlayerGlassDrawable extends Drawable {
             private final Paint surfacePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            private final MiniPlayerVisualizer visualizer = new MiniPlayerVisualizer();
+
             private final RectF rect = new RectF();
             private final Path path = new Path();
             private final float[] key = new float[16];
@@ -1789,6 +1790,9 @@ public final class LiquidGlassTabBar {
                 int h = page.getHeight();
                 if (w <= 0 || h <= 0) return;
 
+                // A transitioning parent can stretch the background to full screen.
+                // Never rebuild a full-height blur or shadow for a collapsed control.
+                if (PatchMenu.hasMotion() && (h > dp(112f) || isPlayerExpanded())) return;
                 boolean dark = isDarkTheme();
                 rect.set(dpf(2f), dpf(2f), w - dpf(2f), h - dpf(2f));
                 float radius = rect.height() * 0.5f;
@@ -1797,7 +1801,7 @@ public final class LiquidGlassTabBar {
                 path.addRoundRect(rect, radius, radius, Path.Direction.CW);
                 canvas.clipPath(path);
 
-                if (Build.VERSION.SDK_INT >= 33 && miniLensShader != null
+                if (!(PatchMenu.hasMotion() && PatchMenu.playerMoving()) && Build.VERSION.SDK_INT >= 33 && miniLensShader != null
                         && canvas.isHardwareAccelerated()) {
                     if (backdropNode == null) backdropNode = new RenderNode("sc_mini_backdrop");
                     ensureRecorded(backdropNode, w, h);
@@ -1849,11 +1853,11 @@ public final class LiquidGlassTabBar {
                 surfacePaint.setColor(dark ? Color.argb(surfAlpha, 24, 24, 28) : Color.argb(surfAlpha, 245, 247, 252));
                 canvas.drawRoundRect(rect, radius, radius, surfacePaint);
 
-                if (settleAt == 0 && !isPlayerExpanded() && PatchMenu.active("visualizer") && visualizer.draw(canvas, page, rect, radius, density)) {
+                if (!isPlayerExpanded() && PatchMenu.active("visualizer") && visualizer.draw(canvas, page, rect, radius, density)) {
                     page.postInvalidateOnAnimation();
                 }
 
-                drawBloomRim(canvas, rect, radius, 0.75f, -45f);
+                if (!PatchMenu.hasMotion() || !PatchMenu.playerMoving()) drawBloomRim(canvas, rect, radius, 0.75f, -45f);
             }
 
             @Override

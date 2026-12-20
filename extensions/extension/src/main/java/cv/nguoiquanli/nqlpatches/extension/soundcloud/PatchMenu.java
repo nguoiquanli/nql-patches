@@ -119,6 +119,36 @@ public final class PatchMenu {
         v.setBackgroundResource(android.R.drawable.list_selector_background);
         return v;
     }
+    private static java.lang.ref.WeakReference<View> settingsRoot = new java.lang.ref.WeakReference<>(null);
+    private static Object openMenu;
+    public static void bindSettings(View root) {
+        if (root == null) return;
+        init(root.getContext());
+        settingsRoot = new java.lang.ref.WeakReference<>(root);
+    }
+    public static String menuTitle() { return title(); }
+    public static Object menuAction(Class<?> function) {
+        if (openMenu == null) {
+            openMenu = java.lang.reflect.Proxy.newProxyInstance(function.getClassLoader(),
+                    new Class<?>[]{function}, (proxy, method, args) -> {
+                switch (method.getName()) {
+                    case "equals": return proxy == args[0];
+                    case "hashCode": return System.identityHashCode(proxy);
+                    case "toString": return "NQL Settings";
+                    case "invoke":
+                        View root = settingsRoot.get();
+                        if (root != null && root.isAttachedToWindow()) {
+                            Context c = root.getContext();
+                            c.startActivity(new Intent(c, OptionsActivity.class)
+                                    .putExtra("language",locale).putExtra("night",night));
+                        }
+                        return null;
+                    default: return null;
+                }
+            });
+        }
+        return openMenu;
+    }
     public static View wrap(View original) {
         if (original == null) return null;
         Context c = original.getContext();
@@ -127,7 +157,9 @@ public final class PatchMenu {
         group.setOrientation(LinearLayout.VERTICAL);
         group.setBackgroundColor(background());
         TextView entry = row(c, title());
-        entry.setTypeface(Typeface.DEFAULT_BOLD);
+        entry.setPaddingRelative(dp(c,16),0,dp(c,16),0);
+        entry.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(
+                night ? 0x26ffffff : 0x1f000000), null, new ColorDrawable(Color.WHITE)));
         entry.setCompoundDrawablesRelativeWithIntrinsicBounds(null,null,arrow(c,false),null);
         entry.setOnClickListener(v -> c.startActivity(new Intent(c, OptionsActivity.class)
                 .putExtra("language",locale).putExtra("night",night)));
@@ -229,7 +261,7 @@ public final class PatchMenu {
         canvas.scale(size/24f,size/24f);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         paint.setColor(ink());
-        paint.setStrokeWidth(2);
+        paint.setStrokeWidth(back ? 2f : 1.5f);
         paint.setStrokeCap(Paint.Cap.ROUND);
         if (back) {
             canvas.drawLine(4,12,20,12,paint);
@@ -400,7 +432,6 @@ public final class PatchMenu {
         return v;
     }
 
-    private static java.lang.ref.WeakReference<Object> zeroOwner = new java.lang.ref.WeakReference<>(null);
     private static java.lang.ref.WeakReference<Activity> layoutOwner = new java.lang.ref.WeakReference<>(null);
     private static int layoutWidth, layoutMargin, layoutHeight;
     private static long layoutTime, movingUntil;
@@ -424,31 +455,40 @@ public final class PatchMenu {
         return reuse;
     }
 
-    private static long lastZero;
     private static long hiddenAt;
-    private static java.lang.ref.WeakReference<Object> hiddenBy = new java.lang.ref.WeakReference<>(null);
-    public static void resetHide() { hiddenAt = 0; }
-    public static boolean repeatHide(Object sender) {
-        long now = android.os.SystemClock.uptimeMillis();
-        if (hiddenAt != 0 && hiddenBy.get() == sender && now-hiddenAt < 250) return true;
-        hiddenBy = new java.lang.ref.WeakReference<>(sender);
-        hiddenAt = now;
-        return false;
+    private static java.lang.ref.WeakReference<View> clipped = new java.lang.ref.WeakReference<>(null);
+    private static Rect previousClip;
+    public static void beginHide() {
+        hiddenAt = android.os.SystemClock.uptimeMillis();
+    }
+    public static void resetHide() {
+        hiddenAt = 0;
+        View sheet = clipped.get();
+        if (sheet != null) {
+            Rect clip = sheet.getClipBounds();
+            if (clip != null && clip.isEmpty()) sheet.setClipBounds(previousClip);
+        }
+        clipped.clear();
+        previousClip = null;
     }
     static boolean hidingPlayer() {
-        return hiddenAt != 0 && android.os.SystemClock.uptimeMillis()-hiddenAt < 250;
+        return hiddenAt != 0 && android.os.SystemClock.uptimeMillis()-hiddenAt < 350;
     }
-    public static boolean repeatCollapsed(Object owner, float expansion) {
-        if (expansion != 0f) {
-            lastZero = 0;
-            return false;
+    // Do not move or resize the native sheet. Mask its residual edge only while
+    // descending below collapsed on a hide command, restoring any previous clip.
+    public static void sheetSlide(View sheet, float offset) {
+        movingUntil = android.os.SystemClock.uptimeMillis() + 96;
+        if (offset >= 0f) {
+            if (clipped.get() == sheet) resetHide();
+        } else if (hidingPlayer() && clipped.get() == null && sheet != null) {
+            previousClip = sheet.getClipBounds();
+            clipped = new java.lang.ref.WeakReference<>(sheet);
+            sheet.setClipBounds(new Rect());
         }
-        long now = android.os.SystemClock.uptimeMillis();
-        boolean same = zeroOwner.get() == owner;
-        if (!same) zeroOwner = new java.lang.ref.WeakReference<>(owner);
-        boolean repeat = same && lastZero != 0 && now - lastZero < 80;
-        lastZero = now;
-        return repeat;
+    }
+    public static void sheetState(int state, View sheet) {
+        if (state == 5) sheetSlide(sheet,-1f);
+        else if (state == 3 || state == 4 || state == 6) resetHide();
     }
 
     @SuppressWarnings("deprecation")
@@ -570,7 +610,7 @@ public final class PatchMenu {
                         title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, base);
                     if (scaledHome.add(title)) title.addOnLayoutChangeListener(titleLayout);
                     anchorTitle(title);
-                    float zoom = 1f + 5f * unit / base;
+                    float zoom = 1f + 9f * unit / base;
                     title.setScaleX(zoom);
                     title.setScaleY(zoom);
                     return;
