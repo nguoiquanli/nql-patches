@@ -27,10 +27,11 @@ for patch in catalog["patches"]:
     if name in {"Add Extra languages", "Download tracks from anywhere"} and not apps:
         sys.exit(f"Missing app metadata: {name}")
     for app in apps:
+        optional = app["packageName"] == "com.tuya.smart" and name == "GmsCore support"
+        if patch["default"] != (not optional):
+            sys.exit(f"Unexpected patch default for {app['packageName']}: {name}")
         if app["packageName"] != "com.soundcloud.android":
             continue
-        if not patch["default"]:
-            sys.exit(f"Disabled SoundCloud default: {name}")
         if not app["targets"] or any(t["version"] is not None or t["versionCodes"] is not None for t in app["targets"]):
             sys.exit(f"Version-pinned SoundCloud patch: {name}")
         if (app["apkFileType"] != "APKM" or not app["signatures"] or

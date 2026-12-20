@@ -126,7 +126,7 @@ internal fun wrapFacebookMethod(methods: MutableSet<MutableMethod>, role: String
 val facebookBackgroundPlaybackPatch = bytecodePatch(
     name = "Facebook Background Playback",
     description = "Play videos and Reels in the background with media controls, artwork and adaptive streaming.",
-    default = false,
+    default = true,
 ) {
     category("Playback & Features")
     compatibleWith(Compatibility(name = "Facebook", packageName = "com.facebook.katana",

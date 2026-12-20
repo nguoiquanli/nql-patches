@@ -42,7 +42,7 @@ val gmsCoreSupportPatch = patch(
     name = "GmsCore support",
     description = "Makes \"Sign in with Google\" work by signing in through microG RE (GmsCore) instead of Google Play " +
         "services. Needs microG RE installed and signed in to a Google account.",
-    default = true,
+    default = false,
 ) {
     compatibleWith(COMPATIBILITY_TUYA_SMART)
     category("Feature")
