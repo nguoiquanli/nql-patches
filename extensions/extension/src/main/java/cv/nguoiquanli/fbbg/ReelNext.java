@@ -130,6 +130,7 @@ final class ReelNext {
     if (playback.background) return;
     switch (touch.getActionMasked()) {
       case MotionEvent.ACTION_DOWN:
+        commitCenteredMove();
         cancelForegroundMove();
         ViewGroup list = pager();
         View source = list == null ? null : pageIn(playback.candidates.get(playback.player), list);
@@ -162,6 +163,25 @@ final class ReelNext {
     }
   }
 
+  void commitCenteredMove() {
+    ViewGroup list = foregroundPager.get();
+    if (list == null || foregroundExpires == 0 || playback.background) return;
+    Object found = null;
+    String media = null;
+    for (Map.Entry<Object, Playback.Candidate> entry : playback.candidates.entrySet()) {
+      Object candidate = entry.getKey();
+      if (candidate == null || !centered(entry.getValue(), list)
+          || !Boolean.TRUE.equals(playback.invoke(playback.playing, candidate))) continue;
+      String key = playback.identity(candidate);
+      if (key == null || key.equals(foregroundSource)) continue;
+      if (media != null && !media.equals(key)) return;
+      found = candidate;
+      media = key;
+    }
+    if (found != null && (foregroundForward || foregroundPrevious == null
+        || foregroundPrevious.equals(media))) playback.select(found, media);
+  }
+
   void cancelForegroundMove() {
     foregroundExpires = 0;
     foregroundPager.clear();
@@ -170,7 +190,18 @@ final class ReelNext {
   }
 
   void selectedInForeground(Object player, String id) {
-    if (playback.background || foregroundExpires == 0) return;
+    if (playback.background || id == null) return;
+    if (foregroundExpires == 0 || SystemClock.elapsedRealtime() > foregroundExpires) {
+      // A native page change can finish without an Activity ACTION_UP.
+      ViewGroup owner = gesturePager(player);
+      if (owner == null || owner != gesturePager(playback.player) || playback.id == null
+          || id.equals(playback.id) || !centered(playback.candidates.get(player), owner)) return;
+      View old = pageIn(playback.candidates.get(playback.player), owner);
+      View current = pageIn(playback.candidates.get(player), owner);
+      if (old != null && current != null && old != current && old.getTop() != current.getTop())
+        recordHandoff(owner, playback.id, id, old.getTop() < current.getTop());
+      return;
+    }
     ViewGroup list = foregroundPager.get();
     if (list == null || SystemClock.elapsedRealtime() > foregroundExpires) {
       cancelForegroundMove();
@@ -225,6 +256,7 @@ final class ReelNext {
   }
 
   private void recordHandoff(ViewGroup list, String sourceId, String newId, boolean forward) {
+    if (sourceId == null || sourceId.equals(newId)) return;
     if (historyPager.get() != list || !Objects.equals(historyCurrent, sourceId)) {
       previousReels.clear();
       historyPager = new WeakReference<>(list);
@@ -367,6 +399,8 @@ final class ReelNext {
         && !returning
         && player == previousPlayer
         && Objects.equals(previousId, playback.identity(player))) return true;
+    if (pending() && scrolled && !returning && direction > 0
+        && player == retired.get() && Objects.equals(retiredId, playback.identity(player))) return true;
     return !pending()
         && player == retired.get()
         && Objects.equals(retiredId, playback.identity(player));
@@ -533,6 +567,8 @@ final class ReelNext {
       String candidateId = playback.identity(candidate);
       if (candidateId == null
           || candidateId.equals(previousId) != returning
+          || (!returning && direction > 0 && historyPager.get() == pager
+              && Objects.equals(previousId, historyCurrent) && previousReels.contains(candidateId))
           || (!returning && direction < 0 && !candidateId.equals(expectedPrevious))) continue;
       boolean candidatePlaying = Boolean.TRUE.equals(playback.invoke(playback.playing, candidate));
       if (candidatePlaying || entry.getValue().lastPlay > latest) {
@@ -641,7 +677,7 @@ final class ReelNext {
         scrolled = false;
         returning = false;
         pageLayoutAt = -240;
-        retired = new WeakReference<>(null);
+        if (!forward) retired = new WeakReference<>(null);
         outgoingPaused = false;
         refreshed = false;
         requests.clear();

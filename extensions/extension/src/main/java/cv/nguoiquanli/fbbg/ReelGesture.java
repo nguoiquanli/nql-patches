@@ -50,21 +50,26 @@ final class ReelGesture {
     }
   }
 
+  private boolean sheetPause(String reason) {
+    return feedTap && !vertical && ("BY_DIALOG".equals(reason)
+        || "BY_DIALOG_WITH_SNAPSHOT".equals(reason) || "BY_NT_OVERLAY".equals(reason));
+  }
+
   void recordPause(String reason, Object player) {
     if (!isCurrent(player)) return;
-    if (visibilityReason(reason)) visibilityPause = true;
+    if (visibilityReason(reason) || sheetPause(reason)) visibilityPause = true;
     else otherPause = true;
     playback.mod.trace("Reels gesture pause reason=" + reason);
   }
 
   boolean keepPlaying(String reason, Object nativeReason) {
-    if ((!feedViewer && !reason.equals("BY_AUTOPLAY")
+    if ((!feedTap && !feedViewer && !reason.equals("BY_AUTOPLAY")
             && !reason.equals("BY_SHORT_FORM_VIDEO_INVISIBLE"))
-        || !visibilityReason(reason)
+        || (!visibilityReason(reason) && !sheetPause(reason))
         || otherPause
         || (!touching && android.os.SystemClock.elapsedRealtime() >= settleDeadline)) return false;
     if (Looper.myLooper() != Looper.getMainLooper()) {
-      if (!vertical || !touching) return false;
+      if ((!vertical || !touching) && !sheetPause(reason)) return false;
       Object old = target;
       playback.main.post(
           () -> {
@@ -79,7 +84,7 @@ final class ReelGesture {
     if (list == null || child == null || !child.isShown() || child.getParent() != list)
       return false;
     // A feed action sheet can transiently move the page without a swipe.
-    if (feedTap && !vertical && !touching && !"BY_USER_SWIPE".equals(reason)
+    if (feedTap && !vertical && (!touching || sheetPause(reason)) && !"BY_USER_SWIPE".equals(reason)
         && target == playback.player && id.equals(playback.identity(target))
         && centered(list, child)) {
       deferredAutoplay = true;
@@ -160,7 +165,8 @@ final class ReelGesture {
             list == null ? null : ReelNext.pageIn(playback.candidates.get(playback.player), list);
         if (child == null || !child.isShown()) return;
         feedViewer = !playback.next.nativeReelGesture();
-        feedTap = playback.next.fullFeedViewer(playback.player);
+        feedTap = playback.next.fullFeedViewer(playback.player)
+            || (feedViewer && playback.next.pager() == list);
         startX = e.getX();
         startY = e.getY();
         startTop = child.getY();
@@ -186,8 +192,8 @@ final class ReelGesture {
         } else if (target != null && feedTap && e.getActionMasked() == MotionEvent.ACTION_UP
             && Math.hypot(e.getX() - startX, e.getY() - startY)
                 <= ViewConfiguration.get(playback.context).getScaledTouchSlop()) {
-          settleDeadline = android.os.SystemClock.elapsedRealtime() + 420;
-          playback.main.postDelayed(settled, 430);
+          settleDeadline = android.os.SystemClock.elapsedRealtime() + 850;
+          playback.main.postDelayed(settled, 860);
         } else clear();
         break;
       case MotionEvent.ACTION_POINTER_DOWN:

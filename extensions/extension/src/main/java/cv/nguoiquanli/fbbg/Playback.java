@@ -351,6 +351,7 @@ final class Playback {
             if (resumedActivity == a) resumedActivity = null;
             touchInProgress = false;
             touchSettlesAt = 0;
+            next.commitCenteredMove();
             next.cancelForegroundMove();
             gesture.clear();
           }

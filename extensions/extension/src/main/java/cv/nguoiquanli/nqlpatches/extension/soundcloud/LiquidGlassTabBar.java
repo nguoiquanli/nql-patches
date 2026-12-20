@@ -399,6 +399,8 @@ public final class LiquidGlassTabBar {
                 frameScheduled = false;
             }
             restoreAllMiniStyles();
+            bar.removeCallbacks(idleRefresh);
+            refreshPending = false;
             unhookWindowTouch();
         }
 
@@ -425,7 +427,7 @@ public final class LiquidGlassTabBar {
         public void onViewDetachedFromWindow(View v) {
             attached = false;
             bar.removeCallbacks(refreshGlass);
-            lastDrawnIndex = -1;
+            deferStyleUntil = 0;
             lastSheetY = Integer.MIN_VALUE;
             try {
                 if (registeredObserver != null && registeredObserver.isAlive()) {
@@ -438,6 +440,8 @@ public final class LiquidGlassTabBar {
                 Choreographer.getInstance().removeFrameCallback(this);
                 frameScheduled = false;
             }
+            bar.removeCallbacks(idleRefresh);
+            refreshPending = false;
             unhookWindowTouch();
             setLensOverflow(false);
         }
@@ -540,6 +544,7 @@ public final class LiquidGlassTabBar {
         // The bar only takes touches that start on it. Everything else (capsule swipes, the full-screen
         // player, lists) goes straight to the app, untouched.
         private boolean interceptWindowTouch(MotionEvent ev) {
+            if (!directBarCapture && ev.getActionMasked() != MotionEvent.ACTION_DOWN) return false;
             if (!attached || !bar.isShown() || bar.getWidth() <= 0) return false;
             float rawX = ev.getRawX();
             float rawY = ev.getRawY();
@@ -1356,10 +1361,35 @@ public final class LiquidGlassTabBar {
 
         // ------------------------------------------------------------------ transition-aware styling
 
-        private long lastStyleMs, deferStyleUntil, lastSyncMs;
+        private long lastStyleMs, deferStyleUntil;
         private int lastSheetY = Integer.MIN_VALUE;
-        private int lastDrawnIndex = -1;
+
         private final Runnable refreshGlass = this::resumeGlass;
+
+        private boolean refreshPending;
+        private final Runnable idleRefresh = this::refreshAfterDraw;
+        private void refreshAfterDraw() {
+            refreshPending = false;
+            if (!attached || !bar.isShown()) return;
+            try {
+                if (SystemClock.uptimeMillis() < deferStyleUntil) {
+                    refreshPending = true;
+                    bar.postDelayed(idleRefresh, 260);
+                    return;
+                }
+                if (isPlayerExpanded()) return;
+                if (deferStyleUntil != 0) {
+                    deferStyleUntil = 0;
+                    resumeGlass();
+                }
+                syncTabState(false);
+                long now = SystemClock.uptimeMillis();
+                if (now - lastStyleMs >= 1200) {
+                    lastStyleMs = now;
+                    locateAndStyleMiniPlayer();
+                }
+            } catch (Throwable t) { logOnce(t); }
+        }
 
         private void resumeGlass() {
             if (!attached || isPlayerExpanded()) return;
@@ -1371,32 +1401,18 @@ public final class LiquidGlassTabBar {
         public boolean onPreDraw() {
             if (!attached) return true;
             try {
-                long now = SystemClock.uptimeMillis();
-                // Only draw the local tinted capsule. Never replay the Feed or player view tree.
                 if (miniPlayerSheet != null && miniPlayerSheet.isAttachedToWindow()) {
                     int y = Math.round(miniPlayerSheet.getY());
-                    if (lastSheetY != Integer.MIN_VALUE && y != lastSheetY) {
-                        deferStyleUntil = now + 80;
-                        bar.removeCallbacks(refreshGlass);
-                        bar.postDelayed(refreshGlass, 90);
+                    if (lastSheetY != y) {
+                        lastSheetY = y;
+                        deferStyleUntil = SystemClock.uptimeMillis() + 250;
                     }
-                    lastSheetY = y;
-                    if (now < deferStyleUntil) return true;
-                    if (isPlayerExpanded()) return true;
                 }
-                if (now - lastSyncMs < 64 || !bar.isShown()) return true;
-                lastSyncMs = now;
-                int previous = lastDrawnIndex;
-                syncTabState(false);
-                lastDrawnIndex = currentIndex;
-                if (previous != currentIndex && previous >= 0) {
-                    deferStyleUntil = now + 120;
-                    bar.removeCallbacks(refreshGlass);
-                    bar.postDelayed(refreshGlass, 130);
+                // Never walk or mutate the tab/player tree during drawing.
+                if (!refreshPending && bar.isShown()) {
+                    refreshPending = true;
+                    bar.postDelayed(idleRefresh, 300);
                 }
-                if (now < deferStyleUntil || now - lastStyleMs < 600) return true;
-                lastStyleMs = now;
-                locateAndStyleMiniPlayer();
             } catch (Throwable t) {
                 logOnce(t);
             }

@@ -108,6 +108,18 @@ val soundCloudThemePatch = bytecodePatch(
     category(INTERFACE)
     dependsOn(soundCloudMenuPatch)
     execute {
+        for (name in listOf("LargeTitleText", "HeaderTitleText", "MediumTitleText",
+                "LargeTitleBar", "HeaderTitleBar")) {
+            val titles = runCatching { methodsOf("ui/components/titlebars/$name") }.getOrNull() ?: continue
+            titles.filter { it.name == "<init>" }.forEach { method ->
+                method.beforeReturn(Opcode.RETURN_VOID) {
+                    "invoke-static/range {p0 .. p0}, $OPTIONS->titleView($VIEW_TYPE)V"
+                }
+            }
+        }
+        runCatching { methodsOf("comments/compose/CommentsFragment") }.getOrNull()
+            ?.filter { it.name == "onViewCreated" && it.parameterTypes.firstOrNull()?.toString() == VIEW_TYPE }
+            ?.forEach { it.addInstructions(0, "invoke-static/range {p1 .. p1}, $OPTIONS->comments($VIEW_TYPE)V") }
         val surfaces = methodsOf("ui/components/compose/Colors").filter { m ->
             m.returnType == "J" && m.instructions.any {
                 val field = ((it as? ReferenceInstruction)?.reference as? FieldReference)?.name.orEmpty()

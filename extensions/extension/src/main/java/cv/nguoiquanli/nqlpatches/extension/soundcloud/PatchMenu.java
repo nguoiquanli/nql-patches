@@ -406,7 +406,7 @@ public final class PatchMenu {
                 Runnable refresh = () -> { if (v.isAttachedToWindow()) tint(root); };
                 ViewTreeObserver.OnGlobalLayoutListener listener = () -> {
                     root.removeCallbacks(refresh);
-                    root.postDelayed(refresh,180);
+                    root.postDelayed(refresh,350);
                 };
                 root.getViewTreeObserver().addOnGlobalLayoutListener(listener);
                 v.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
@@ -423,6 +423,26 @@ public final class PatchMenu {
     }
     private static final Map<TextView, Float> titleSizes = new WeakHashMap<>();
     private static String homeCaption;
+    private static final Set<View> titleViews = Collections.newSetFromMap(new WeakHashMap<>());
+    public static void titleView(View v) {
+        if (!titleViews.add(v)) return;
+        v.post(() -> {
+            init(v.getContext());
+            tint(v);
+            v.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob) -> tint(view));
+        });
+    }
+    public static void comments(View root) {
+        root.post(() -> {
+            init(root.getContext());
+            if (night && prefs.contains("dark")) {
+                root.setBackgroundColor(background());
+                tint(root);
+            }
+        });
+    }
+    private static final Map<android.content.res.Resources, android.util.SparseArray<String>> names =
+            new WeakHashMap<>();
     private static void tint(View root) {
         style(root, false, night && prefs.contains("dark") ? background() : 0);
     }
@@ -431,14 +451,15 @@ public final class PatchMenu {
         String key = v.getId() > 0 ? resource(v) : "";
         boolean toolbar = key.contains("toolbar") || key.contains("app_bar")
                 || v instanceof Toolbar || v.getClass().getSimpleName().endsWith("Toolbar");
-        boolean header = key.endsWith("_header") || key.equals("header") || key.contains("screen_title");
+        boolean header = titleViews.contains(v) || key.contains("title_bar") || key.endsWith("_header") || key.equals("header") || key.contains("screen_title");
         if (v instanceof TextView && !(v instanceof EditText) && !(v instanceof Button)) {
             TextView title = (TextView)v;
-            if (header || (inToolbar && !key.contains("subtitle") && !title.isClickable())
+            if (header || (inToolbar && !key.contains("subtitle"))
                     || key.endsWith("_toolbar_title") || key.equals("page_title")) {
                 float unit = v.getResources().getDisplayMetrics().scaledDensity;
                 float base = titleSizes.computeIfAbsent(title, t -> t.getTextSize());
-                boolean home = homeCaption != null && homeCaption.contentEquals(title.getText());
+                boolean home = (homeCaption != null && homeCaption.contentEquals(title.getText()))
+                        || "Home".contentEquals(title.getText()) || "Trang chủ".contentEquals(title.getText());
                 float size = base + unit * (home ? 3 : 1.5f);
                 if (Math.abs(title.getTextSize()-size) > .5f)
                     title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size);
@@ -450,9 +471,9 @@ public final class PatchMenu {
                 int old = ((ColorDrawable)bg).getColor();
                 int hi = Math.max(Color.red(old), Math.max(Color.green(old), Color.blue(old)));
                 int lo = Math.min(Color.red(old), Math.min(Color.green(old), Color.blue(old)));
-                if (old != color && Color.alpha(old)==255 && hi <= 64 && hi-lo <= 10)
+                if (old != color && Color.alpha(old)==255 && hi <= 88 && hi-lo <= 18)
                     v.setBackgroundColor(color);
-            } else if (bg == null && (toolbar || key.equals("comments_container"))) {
+            } else if (bg == null && (toolbar || (header && v instanceof ViewGroup) || key.equals("comments_container"))) {
                 v.setBackgroundColor(color);
             }
         }
@@ -462,8 +483,14 @@ public final class PatchMenu {
         }
     }
     private static String resource(View v) {
-        try { return v.getResources().getResourceEntryName(v.getId()); }
-        catch (android.content.res.Resources.NotFoundException e) { return ""; }
+        if (v.getId() <= 0) return "";
+        android.util.SparseArray<String> cache = names.computeIfAbsent(v.getResources(), r -> new android.util.SparseArray<>());
+        String name = cache.get(v.getId());
+        if (name != null) return name;
+        try { name = v.getResources().getResourceEntryName(v.getId()); }
+        catch (android.content.res.Resources.NotFoundException e) { name = ""; }
+        if (cache.size() < 2048) cache.put(v.getId(), name);
+        return name;
     }
     private static String text(View v) {
         if (v instanceof TextView && ((TextView)v).length()>0) return ((TextView)v).getText().toString();
