@@ -317,6 +317,8 @@ public final class PatchMenu {
             list.addView(edit,-1,-2);
         }
         if (hasKeyboard()) toggle(list,"keyboard",tr("Disable automatic search keyboard","Tắt tự mở bàn phím tìm kiếm"));
+        toggle(list,"lightFeed",tr("Skip decorative Feed backgrounds","Bỏ ảnh nền trang trí trong Feed"));
+        toggle(list,"lightSlide",tr("Skip redundant player layouts","Bỏ cập nhật bố cục trình phát trùng lặp"));
         if (hasGlass()) toggle(list,"glass",tr("Liquid Glass tab bar","Thanh điều hướng Liquid Glass"));
         if (hasVisualizer()) toggle(list,"visualizer",tr("Miniplayer visualizer","Hiệu ứng âm thanh trình phát thu nhỏ"));
         if (hasCast()) toggle(list,"cast",tr("Hide Cast controls","Ẩn điều khiển truyền phát"));
@@ -375,8 +377,55 @@ public final class PatchMenu {
         SharedPreferences.Editor edit = prefs.edit();
         if (value==0) edit.remove(key); else edit.putInt(key,value);
         edit.apply();
+        if (android.os.Build.VERSION.SDK_INT >= 30)
+            SurfaceColors.install(c.getApplicationContext(),value);
         restart(c);
     }
+    public static boolean lightFeed() { return active("lightFeed"); }
+
+    // The slider modifies the existing LayoutParams in place. Compare the last
+    // submitted dimensions, not v.getLayoutParams() with itself.
+    private static final Map<View, int[]> sizes = new WeakHashMap<>();
+    public static void slideLayout(View v, ViewGroup.LayoutParams p) {
+        if (!active("lightSlide") || p == null || p != v.getLayoutParams()) {
+            sizes.remove(v);
+            v.setLayoutParams(p);
+            return;
+        }
+        int[] old = sizes.get(v);
+        ViewGroup.MarginLayoutParams m = p instanceof ViewGroup.MarginLayoutParams
+                ? (ViewGroup.MarginLayoutParams)p : null;
+        int start = m == null ? 0 : m.getMarginStart();
+        int end = m == null ? 0 : m.getMarginEnd();
+        int top = m == null ? 0 : m.topMargin;
+        int bottom = m == null ? 0 : m.bottomMargin;
+        if (old == null) sizes.put(v, old = new int[6]);
+        else if (old[0]==p.width && old[1]==p.height && old[2]==start && old[3]==end
+                && old[4]==top && old[5]==bottom && v.isLaidOut()
+                && (p.width<0 || p.width==v.getWidth()) && (p.height<0 || p.height==v.getHeight())) return;
+        old[0]=p.width; old[1]=p.height; old[2]=start; old[3]=end; old[4]=top; old[5]=bottom;
+        v.setLayoutParams(p);
+    }
+
+    public static void startup(Application app) {
+        prefs = app.getSharedPreferences("nql_soundcloud", 0);
+        if (hasTheme() && android.os.Build.VERSION.SDK_INT >= 30) {
+            SurfaceColors.install(app,prefs.getInt("dark",0));
+            app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+                public void onActivityPreCreated(Activity a, android.os.Bundle b) {
+                    SurfaceColors.install(a,prefs.getInt("dark",0));
+                }
+                public void onActivityCreated(Activity a, android.os.Bundle b) {}
+                public void onActivityStarted(Activity a) {}
+                public void onActivityResumed(Activity a) {}
+                public void onActivityPaused(Activity a) {}
+                public void onActivityStopped(Activity a) {}
+                public void onActivitySaveInstanceState(Activity a, android.os.Bundle b) {}
+                public void onActivityDestroyed(Activity a) {}
+            });
+        }
+    }
+
     public static long surface(long original) {
         if (prefs==null || (original & 0xffffffffL)!=0) return original;
         int argb = (int)(original>>>32);
@@ -399,26 +448,8 @@ public final class PatchMenu {
                 scanTabs(v);
                 v.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob) -> scanTabs(view));
             }
-            if (hasTheme()) {
-                if (night && prefs.contains("dark")) v.setBackgroundColor(background());
-                View root = v.getRootView();
-                tint(root);
-                Runnable refresh = () -> { if (v.isAttachedToWindow()) tint(root); };
-                ViewTreeObserver.OnGlobalLayoutListener listener = () -> {
-                    root.removeCallbacks(refresh);
-                    root.postDelayed(refresh,350);
-                };
-                root.getViewTreeObserver().addOnGlobalLayoutListener(listener);
-                v.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-                    public void onViewAttachedToWindow(View view) {}
-                    public void onViewDetachedFromWindow(View view) {
-                        root.removeCallbacks(refresh);
-                        if (root.getViewTreeObserver().isAlive())
-                            root.getViewTreeObserver().removeOnGlobalLayoutListener(listener);
-                        view.removeOnAttachStateChangeListener(this);
-                    }
-                });
-            }
+            if (hasTheme() && night && prefs.contains("dark") && !(hasGlass() && enabled("glass")))
+                v.setBackgroundColor(background());
         });
     }
     private static final Map<TextView, Float> titleSizes = new WeakHashMap<>();
@@ -428,25 +459,16 @@ public final class PatchMenu {
         if (!titleViews.add(v)) return;
         v.post(() -> {
             init(v.getContext());
-            tint(v);
-            v.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob) -> tint(view));
-        });
-    }
-    public static void comments(View root) {
-        root.post(() -> {
-            init(root.getContext());
-            if (night && prefs.contains("dark")) {
-                root.setBackgroundColor(background());
-                tint(root);
-            }
+            sizeTitles(v);
+            v.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob) -> sizeTitles(view));
         });
     }
     private static final Map<android.content.res.Resources, android.util.SparseArray<String>> names =
             new WeakHashMap<>();
-    private static void tint(View root) {
-        style(root, false, night && prefs.contains("dark") ? background() : 0);
+    private static void sizeTitles(View root) {
+        style(root, false);
     }
-    private static void style(View v, boolean inToolbar, int color) {
+    private static void style(View v, boolean inToolbar) {
         if (v.getVisibility()!=View.VISIBLE) return;
         String key = v.getId() > 0 ? resource(v) : "";
         boolean toolbar = key.contains("toolbar") || key.contains("app_bar")
@@ -465,21 +487,9 @@ public final class PatchMenu {
                     title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size);
             }
         }
-        if (color != 0 && (v instanceof ViewGroup || header || key.contains("comment"))) {
-            Drawable bg = v.getBackground();
-            if (bg instanceof ColorDrawable) {
-                int old = ((ColorDrawable)bg).getColor();
-                int hi = Math.max(Color.red(old), Math.max(Color.green(old), Color.blue(old)));
-                int lo = Math.min(Color.red(old), Math.min(Color.green(old), Color.blue(old)));
-                if (old != color && Color.alpha(old)==255 && hi <= 88 && hi-lo <= 18)
-                    v.setBackgroundColor(color);
-            } else if (bg == null && (toolbar || (header && v instanceof ViewGroup) || key.equals("comments_container"))) {
-                v.setBackgroundColor(color);
-            }
-        }
         if (v instanceof ViewGroup) {
             ViewGroup group = (ViewGroup)v;
-            for (int i=0;i<group.getChildCount();i++) style(group.getChildAt(i), toolbar || inToolbar, color);
+            for (int i=0;i<group.getChildCount();i++) style(group.getChildAt(i), toolbar || inToolbar);
         }
     }
     private static String resource(View v) {
@@ -596,7 +606,7 @@ public final class PatchMenu {
             String name=saved.isEmpty() ? label(c,"tab_home",tr("Home","Trang chủ")) : saved;
             homeCaption = name;
             View titleBar = toolbar;
-            titleBar.post(() -> tint(titleBar));
+            titleBar.post(() -> sizeTitles(titleBar));
             try {
                 // The host Toolbar owns the title text appearance, insets and ellipsizing.
                 toolbar.getClass().getMethod("setTitle",CharSequence.class).invoke(toolbar,name);

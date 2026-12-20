@@ -79,6 +79,38 @@ val soundCloudMenuPatch = bytecodePatch(
     category(INTERFACE)
     dependsOn(soundCloudExtension, soundCloudOptionsPage)
     execute {
+        methodsOf("SoundCloudApplication").single { it.name == "onCreate" && it.parameterTypes.isEmpty() }
+            .beforeReturn(Opcode.RETURN_VOID) {
+                "invoke-static/range {p0 .. p0}, $OPTIONS->startup(Landroid/app/Application;)V"
+            }
+        // Only the secondary artwork layer. Keep the actual artwork, pager and actions.
+        runCatching { methodsOf("features/feed/ui/components/following/FeedArtworkBackgroundKt") }
+            .getOrNull()?.filter { m ->
+                m.returnType == "V" && m.accessFlags and 8 != 0 &&
+                    m.parameterTypes.map { it.toString() } == listOf("I", "Landroidx/compose/runtime/Composer;",
+                        "Landroidx/compose/ui/Modifier;", "Ljava/lang/String;", "Z") &&
+                    (m.implementation?.registerCount ?: 0) > 5 &&
+                    m.instructions.any {
+                        ((it as? ReferenceInstruction)?.reference as? MethodReference)
+                            ?.definingClass?.endsWith("/SingletonAsyncImageKt;") == true
+                    }
+            }?.forEach { it.guard("invoke-static {}, $OPTIONS->lightFeed()Z") }
+        for (owner in listOf("SlidingPlayerController\$1", "MiniPlayerLargeScreenSlider")) {
+            val slider = runCatching { methodsOf("playback/ui/$owner") }.getOrNull() ?: continue
+            for (method in slider) {
+                if (method.implementation == null || method.returnType != "V") continue
+                if (owner.startsWith("Sliding") && method.parameterTypes.map { it.toString() }
+                    != listOf(VIEW_TYPE, "F")) continue
+                method.instructions.toList().forEachIndexed { index, ins ->
+                    val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
+                    if (ins.opcode == Opcode.INVOKE_VIRTUAL && ins is FiveRegisterInstruction &&
+                        ref?.definingClass == VIEW_TYPE && ref.name == "setLayoutParams" && ins.registerCount == 2) {
+                        method.replaceInstruction(index, "invoke-static {v${ins.registerC}, v${ins.registerD}}, " +
+                            "$OPTIONS->slideLayout(Landroid/view/View;Landroid/view/ViewGroup\$LayoutParams;)V")
+                    }
+                }
+            }
+        }
         methodsOf("settings/main/SettingsFragment").single {
             it.name == "onCreateView" && it.returnType == VIEW_TYPE
         }.beforeReturn(Opcode.RETURN_OBJECT) { r ->
@@ -99,6 +131,36 @@ val soundCloudMenuPatch = bytecodePatch(
     }
 }
 
+// Give each footer fill its own color ID. Its original value remains the default.
+private val footerColors = resourcePatch {
+    execute {
+        document("res/values/colors.xml").use { colors ->
+            for (file in listOf("bth_footer_shape", "bth_footer_shape_dark_surfaces")) {
+                val path = "res/drawable/$file.xml"
+                if (!get(path).isFile) continue
+                document(path).use { xml ->
+                    for (tag in listOf("solid", "gradient")) {
+                        val nodes = xml.getElementsByTagName(tag)
+                        for (i in 0 until nodes.length) {
+                            val element = nodes.item(i) as org.w3c.dom.Element
+                            for (attr in listOf("color", "startColor", "centerColor", "endColor")) {
+                                val old = element.getAttribute("android:$attr")
+                                if (!old.startsWith("#") && !old.startsWith("@color/")) continue
+                                val key = "nql_${file}_${tag}_${i}_${attr.lowercase()}"
+                                val entry = colors.createElement("color")
+                                entry.setAttribute("name", key)
+                                entry.textContent = old
+                                colors.documentElement.appendChild(entry)
+                                element.setAttribute("android:$attr", "@color/$key")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 val soundCloudThemePatch = bytecodePatch(
     name = "Theme",
     description = "Choose a dark surface color in Patch Menu, including AMOLED black or a custom hex color.",
@@ -106,7 +168,7 @@ val soundCloudThemePatch = bytecodePatch(
 ) {
     compatibleWith(soundcloud)
     category(INTERFACE)
-    dependsOn(soundCloudMenuPatch)
+    dependsOn(soundCloudMenuPatch, footerColors)
     execute {
         for (name in listOf("LargeTitleText", "HeaderTitleText", "MediumTitleText",
                 "LargeTitleBar", "HeaderTitleBar")) {
@@ -117,14 +179,10 @@ val soundCloudThemePatch = bytecodePatch(
                 }
             }
         }
-        runCatching { methodsOf("comments/compose/CommentsFragment") }.getOrNull()
-            ?.filter { it.name == "onViewCreated" && it.parameterTypes.firstOrNull()?.toString() == VIEW_TYPE }
-            ?.forEach { it.addInstructions(0, "invoke-static/range {p1 .. p1}, $OPTIONS->comments($VIEW_TYPE)V") }
         val surfaces = methodsOf("ui/components/compose/Colors").filter { m ->
             m.returnType == "J" && m.instructions.any {
                 val field = ((it as? ReferenceInstruction)?.reference as? FieldReference)?.name.orEmpty()
-                field.matches(Regex("dark_(mode_)?(surface|background|toolbar|header|sheet)(_[a-z0-9]+)*")) &&
-                    !field.contains(Regex("text|icon|stroke|disabled|accent|inverse|overlay"))
+                field == "dark_mode_surface" || field == "dark_surface"
             }
         }
         require(surfaces.isNotEmpty()) { "Cannot identify SoundCloud surface palette" }
