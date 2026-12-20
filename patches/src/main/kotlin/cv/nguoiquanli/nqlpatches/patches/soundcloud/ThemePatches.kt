@@ -13,6 +13,7 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
@@ -248,16 +249,44 @@ val soundCloudMotionPatch = bytecodePatch(
                             ?.definingClass?.endsWith("/SingletonAsyncImageKt;") == true
                     }
             }?.forEach { it.addInstructions(0, "return-void") }
-        // Remove just the recipient strip at the two sheet call sites, before composition.
-        for (screen in listOf("track/TrackBottomSheetFragment", "playlist/PlaylistBottomSheetDialogFragment")) {
-            val sheet = runCatching { methodsOf("features/bottomsheet/$screen") }.getOrNull() ?: continue
-            for (method in sheet) {
+        // Feed schedules the hide separately from the initial composition. Only
+        // adjust the 50 ms argument immediately consumed by this coroutine's delay.
+        runCatching { methodsOf("features/feed/ui/FeedPlayerVisibility\$hideMiniPlayerDelayed\$1") }
+            .getOrNull()?.filter { it.name == "invokeSuspend" }?.forEach { method ->
+                val ops = method.instructions.toList()
+                for (pos in 1 until ops.size) {
+                    val delay = (ops[pos] as? ReferenceInstruction)?.reference as? MethodReference ?: continue
+                    val arg = ops[pos-1]
+                    if (delay.definingClass != "Lkotlinx/coroutines/DelayKt;" ||
+                        delay.parameterTypes.firstOrNull()?.toString() != "J" ||
+                        arg.opcode != Opcode.CONST_WIDE_16 || (arg as? WideLiteralInstruction)?.wideLiteral != 50L)
+                        continue
+                    val reg = (arg as OneRegisterInstruction).registerA
+                    if ((ops[pos] as? FiveRegisterInstruction)?.registerC == reg)
+                        method.replaceInstruction(pos-1, "const-wide/16 v$reg, 0x0")
+                }
+            }
+
+        // R8 merges player and other share sheets into anonymous functions outside
+        // the SoundCloud namespace. Find the Compose call instead of guessing owners.
+        val recipientBar = "${APP_ROOT}ui/components/compose/social/SendToBarKt;"
+        val owners = mutableSetOf<String>()
+        classDefForEach { cls ->
+            if (cls.methods.any { method ->
+                method.implementation?.instructions?.any { ins ->
+                    (ins.opcode == Opcode.INVOKE_STATIC_RANGE || ins.opcode == Opcode.INVOKE_STATIC) &&
+                        ((ins as? ReferenceInstruction)?.reference as? MethodReference)?.definingClass == recipientBar
+                } == true
+            }) owners += cls.type
+        }
+        for (owner in owners) {
+            for (method in mutableClassDefBy(owner).methods) {
                 if (method.implementation == null) continue
                 val sheetCode = method.instructions.toList()
                 sheetCode.forEachIndexed { index, ins ->
                     val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
                     if ((ins.opcode == Opcode.INVOKE_STATIC_RANGE || ins.opcode == Opcode.INVOKE_STATIC)
-                        && ref?.definingClass == "${APP_ROOT}ui/components/compose/social/SendToBarKt;"
+                        && ref?.definingClass == recipientBar
                         && ref.returnType == "V" && ref.parameterTypes.firstOrNull()?.toString() == "Ljava/util/List;"
                         && ref.parameterTypes.any { it.toString().endsWith("/Composer;") })
                     {
@@ -326,6 +355,35 @@ val soundCloudMotionPatch = bytecodePatch(
                     if-eqz v$scratch, :dispatchSlide
                     return-void
                 """.trimIndent(), ExternalLabel("dispatchSlide", method.getInstruction(clamp+2)))
+
+                // The host computes width/margin, then repeatedly builds view collections
+                // and writes identical dimensions. Skip only that block, before clamping.
+                fun refAt(i: Int) = (code.getOrNull(i) as? ReferenceInstruction)?.reference as? MethodReference
+                val start = code.indices.singleOrNull { i ->
+                    val ref = refAt(i)
+                    ref?.definingClass == "${APP_ROOT}playback/ui/MiniPlayerLargeScreenSlider;" &&
+                        ref.parameterTypes.map { it.toString() } == listOf("${APP_ROOT}ui/main/MainActivity;", "I") &&
+                        code[i].opcode == Opcode.INVOKE_STATIC && code.getOrNull(i-1)?.opcode == Opcode.SUB_INT_2ADDR
+                } ?: continue
+                val call = code[start] as? FiveRegisterInstruction ?: continue
+                val sub = code[start-1] as TwoRegisterInstruction
+                val end = clamp-4
+                if (end <= start+3 || code[end].opcode != Opcode.CONST_HIGH16 ||
+                    (code[end] as? WideLiteralInstruction)?.wideLiteral != 0x3f800000L ||
+                    refAt(end+1)?.name != "min" || refAt(end+1)?.returnType != "F" ||
+                    code[start+2].opcode != Opcode.MOVE_RESULT_OBJECT ||
+                    code[start+3].opcode != Opcode.INVOKE_STATIC ||
+                    call.registerD != sub.registerA) continue
+                val temp = (code[start+2] as OneRegisterInstruction).registerA
+                // Restrict to the verified register layout. v2 is dead on both edges.
+                if (temp != 2 || value != 11 || call.registerC != 9 || sub.registerA != 3 ||
+                    sub.registerB != 0 || controller != 10 || (code[end] as OneRegisterInstruction).registerA != 0 ||
+                    (code[end+1] as? FiveRegisterInstruction)?.registerC != value) continue
+                method.addInstructionsWithLabels(start, """
+                    invoke-static {v9, v0, v3, v11}, $OPTIONS->reuseGeometry(Landroid/app/Activity;IIF)Z
+                    move-result v2
+                    if-nez v2, :dispatchExpansion
+                """.trimIndent(), ExternalLabel("dispatchExpansion", method.getInstruction(end)))
             }
         }
     }

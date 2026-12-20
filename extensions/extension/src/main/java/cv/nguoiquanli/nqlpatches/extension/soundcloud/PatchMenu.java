@@ -401,6 +401,29 @@ public final class PatchMenu {
     }
 
     private static java.lang.ref.WeakReference<Object> zeroOwner = new java.lang.ref.WeakReference<>(null);
+    private static java.lang.ref.WeakReference<Activity> layoutOwner = new java.lang.ref.WeakReference<>(null);
+    private static int layoutWidth, layoutMargin, layoutHeight;
+    private static long layoutTime, movingUntil;
+
+    static boolean playerMoving() {
+        return android.os.SystemClock.uptimeMillis() < movingUntil;
+    }
+    public static boolean reuseGeometry(Activity owner, int width, int margin, float offset) {
+        long now = android.os.SystemClock.uptimeMillis();
+        movingUntil = now + 110;
+        int height = owner.getWindow().getDecorView().getHeight();
+        boolean same = layoutOwner.get() == owner;
+        boolean reuse = same && height > 0 && width > 0 && now-layoutTime < 72 &&
+                width == layoutWidth && margin == layoutMargin && height == layoutHeight &&
+                offset != 0f && offset != 1f && offset != -1f;
+        if (!same) layoutOwner = new java.lang.ref.WeakReference<>(owner);
+        layoutWidth = width;
+        layoutMargin = margin;
+        layoutHeight = height;
+        layoutTime = now;
+        return reuse;
+    }
+
     private static long lastZero;
     private static long hiddenAt;
     private static java.lang.ref.WeakReference<Object> hiddenBy = new java.lang.ref.WeakReference<>(null);
@@ -547,7 +570,7 @@ public final class PatchMenu {
                         title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, base);
                     if (scaledHome.add(title)) title.addOnLayoutChangeListener(titleLayout);
                     anchorTitle(title);
-                    float zoom = 1f + 3f * unit / base;
+                    float zoom = 1f + 5f * unit / base;
                     title.setScaleX(zoom);
                     title.setScaleY(zoom);
                     return;

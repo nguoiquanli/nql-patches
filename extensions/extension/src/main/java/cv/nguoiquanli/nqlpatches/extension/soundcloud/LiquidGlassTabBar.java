@@ -1337,7 +1337,7 @@ public final class LiquidGlassTabBar {
 
         // ------------------------------------------------------------------ backdrop capture
 
-        private long settleAt;
+        private long settleAt, nextCapture;
         private int sheetY = Integer.MIN_VALUE, barY = Integer.MIN_VALUE;
         private final Runnable resumeCapture = this::resumeAfterMotion;
 
@@ -1352,7 +1352,7 @@ public final class LiquidGlassTabBar {
                 bar.postDelayed(resumeCapture,remaining);
                 return;
             }
-            settleAt = 0;
+            settleAt = nextCapture = 0;
             if (attached) {
                 bar.invalidate();
                 wakeMiniVisualizer();
@@ -1371,8 +1371,13 @@ public final class LiquidGlassTabBar {
                             (barY != Integer.MIN_VALUE && nav != barY)) deferCapture(96);
                     sheetY = y;
                     barY = nav;
-                    if (settleAt == 0 && PatchMenu.hidingPlayer()) deferCapture(96);
+                    if (settleAt == 0 && (PatchMenu.hidingPlayer() || PatchMenu.playerMoving())) deferCapture(96);
                     if (settleAt != 0 || isPlayerExpanded()) return true;
+                    // Capturing the backdrop also draws the Feed and player into a RenderNode.
+                    // Do not repeat this work at the visualizer or display refresh rate.
+                    long now = SystemClock.uptimeMillis();
+                    if (now < nextCapture) return true;
+                    nextCapture = now + 64;
                 }
                 syncTabState(false);
                 locateAndStyleMiniPlayer();
