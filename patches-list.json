@@ -305,35 +305,6 @@
       "options": []
     },
     {
-      "name": "Disable automatic search keyboard",
-      "description": "Prevents the keyboard from opening automatically on the Search tab. Tap the search field to type.",
-      "default": true,
-      "category": "Interface",
-      "compatiblePackages": [
-        {
-          "packageName": "com.soundcloud.android",
-          "name": "SoundCloud",
-          "description": null,
-          "apkFileType": "APKM",
-          "appIconColor": "#FF5500",
-          "signatures": [
-            "aff930d671fa0a57b8c41d1678cc2a8ea717075a74e346942a140afa441339d2"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": null,
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
       "name": "Disable consent popup",
       "description": "Uses SoundCloud's no-op consent controller to skip the OneTrust popup. Does not grant consent or disable tracking; select Disable analytics separately.",
       "default": true,
@@ -1087,7 +1058,7 @@
     },
     {
       "name": "Liquid glass tab bar",
-      "description": "Styles SoundCloud's bottom navigation and mini-player with lightweight translucent capsules and an animated tab indicator.",
+      "description": "Replaces SoundCloud's bottom navigation bar and mini-player with a full-width Liquid Glass bar featuring real-time backdrop blur, refraction and RGB dispersion.",
       "default": true,
       "category": "Interface",
       "compatiblePackages": [
@@ -1162,6 +1133,35 @@
     {
       "name": "Realtime miniplayer audio visualizer",
       "description": "Real-time audio visualizer using Fast Fourier Transform frequency analysis to react to music, bass, and rhythm.",
+      "default": true,
+      "category": "Interface",
+      "compatiblePackages": [
+        {
+          "packageName": "com.soundcloud.android",
+          "name": "SoundCloud",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FF5500",
+          "signatures": [
+            "aff930d671fa0a57b8c41d1678cc2a8ea717075a74e346942a140afa441339d2"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": null,
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Reduce UI lag",
+      "description": "Reduces player and Feed transition work, skips decorative Feed backgrounds and removes the Send to strip and Share heading from track and playlist menus.",
       "default": true,
       "category": "Interface",
       "compatiblePackages": [

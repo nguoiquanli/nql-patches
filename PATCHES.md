@@ -27,7 +27,6 @@
 | **Add Extra languages** | Adds selected UI languages and translates known server labels without changing track or user names.<br><sub>Options: Tiếng Việt, Русский</sub> |
 | **Advanced audio settings** | Adds a studio audio panel to track menus with a 10-band EQ, real-time logarithmic FFT spectrum, preset carousel, independent Speed &amp; Pitch, stereo/reverb DSP, overlapping crossfade, loudness normalization, resampling, enhancement chain, and A/B comparison. |
 | **Disable analytics** | Stops SoundCloud's TrackingHandler from storing and dispatching analytics events. Other tracking SDKs and online services remain active. |
-| **Disable automatic search keyboard** | Prevents the keyboard from opening automatically on the Search tab. Tap the search field to type. |
 | **Disable consent popup** | Uses SoundCloud's no-op consent controller to skip the OneTrust popup. Does not grant consent or disable tracking; select Disable analytics separately. |
 | **Download tracks from anywhere** | Adds offline controls to artist and profile lists and opens public track links in Lucida via Download file. |
 | **Enable SoundCloud Go** | Enables the client-side Go/Go+ plan flags, offline synchronization and ad-free playback. Server-side entitlements such as HQ audio may still be enforced. |
@@ -40,9 +39,10 @@
 | **Hide settings items** | Choose which rows to hide in SoundCloud Settings from Patch Menu. |
 | **Home in Android Auto** | Fills the car Home tab with regular cover tiles from the phone's Home, using the app's existing account. Tracks, mixes and artists play; playlists and albums open. Publishes the real playback queue for Up next, with queue item selection. Falls back to SoundCloud's original car Home if the phone Home cannot load. |
 | **Home title** | Set a custom Home toolbar title in Patch Menu or use the localized default. |
-| **Liquid glass tab bar** | Styles SoundCloud's bottom navigation and mini-player with lightweight translucent capsules and an animated tab indicator. |
+| **Liquid glass tab bar** | Replaces SoundCloud's bottom navigation bar and mini-player with a full-width Liquid Glass bar featuring real-time backdrop blur, refraction and RGB dispersion. |
 | **Patch Menu** | Adds a separate group at the top of Settings for configuring installed SoundCloud patches. |
 | **Realtime miniplayer audio visualizer** | Real-time audio visualizer using Fast Fourier Transform frequency analysis to react to music, bass, and rhythm. |
+| **Reduce UI lag** | Reduces player and Feed transition work, skips decorative Feed backgrounds and removes the Send to strip and Share heading from track and playlist menus. |
 | **Remove ads and upsells** | Stops SoundCloud from requesting audio/display ads and hides Go upsell prompts. Does not change the account's plan, features or entitlements. |
 | **Sleep timer in track menu** | Adds a customizable sleep timer to SoundCloud with a circular time selector, fade-out timer, saved presets, and one-tap controls to start, stop, or extend playback time. |
 | **Smooth Waveform** | Fixes 2 FPS waveform stuttering during playback by keeping 60 FPS ProgressAnimator active across power-saving/animation scales and increasing ExoPlayer progress polling from 500ms to 100ms. |
