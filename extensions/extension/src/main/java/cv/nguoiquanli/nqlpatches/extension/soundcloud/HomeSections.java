@@ -1,6 +1,5 @@
 package cv.nguoiquanli.nqlpatches.extension.soundcloud;
 
-        QueueExport.requestCarQueue();
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Looper;
@@ -50,6 +49,7 @@ public final class HomeSections {
 
     /** Called for the car Home root. Returns SoundCloud media items, or null to keep the original. */
     public static List<Object> load(Object mediaItemBuilder) {
+        QueueExport.requestCarQueue();
         if (mediaItemBuilder == null || Looper.myLooper() == Looper.getMainLooper()) return null;
         try {
             synchronized (HomeSections.class) {
