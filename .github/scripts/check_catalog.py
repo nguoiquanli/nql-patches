@@ -1,1 +1,82 @@
-IiIiVmFsaWRhdGUgdGhlIGdlbmVyYXRlZCBNb3JwaGUgY2F0YWxvZyBhbmQgcGFja2FnZWQgdHJhbnNsYXRpb25zIGJlZm9yZSBwdWJsaXNoaW5nLiIiIgppbXBvcnQganNvbgppbXBvcnQgcmUKaW1wb3J0IHN5cwppbXBvcnQgeG1sLmV0cmVlLkVsZW1lbnRUcmVlIGFzIEVUCmZyb20gcGF0aGxpYiBpbXBvcnQgUGF0aApmcm9tIHppcGZpbGUgaW1wb3J0IFppcEZpbGUKCmNhdGFsb2cgPSBqc29uLmxvYWRzKFBhdGgoInBhdGNoZXMtbGlzdC5qc29uIikucmVhZF90ZXh0KCkpCnZlcnNpb24gPSBjYXRhbG9nWyJ2ZXJzaW9uIl0KaWYgbm90IHJlLmZ1bGxtYXRjaChyIlxkK1wuXGQrXC5cZCsiLCB2ZXJzaW9uKToKICAgIHN5cy5leGl0KCJFeHBlY3RlZCBhIHN0YWJsZSBzZW1hbnRpYyB2ZXJzaW9uIikKbmFtZXMgPSBzZXQoKQp1bml2ZXJzYWwgPSBzZXQoKQpmb3IgcGF0Y2ggaW4gY2F0YWxvZ1sicGF0Y2hlcyJdOgogICAgbmFtZSA9IHBhdGNoWyJuYW1lIl0KICAgIGlmIG5vdCBuYW1lIG9yIG5hbWUgaW4gbmFtZXMgb3Igbm90IHBhdGNoWyJkZXNjcmlwdGlvbiJdIG9yIG5vdCBwYXRjaFsiY2F0ZWdvcnkiXToKICAgICAgICBzeXMuZXhpdChmIkludmFsaWQgb3IgZHVwbGljYXRlIHBhdGNoOiB7bmFtZX0iKQogICAgbmFtZXMuYWRkKG5hbWUpCiAgICBpZiBub3QgaXNpbnN0YW5jZShwYXRjaFsiZGVmYXVsdCJdLCBib29sKSBvciBub3QgaXNpbnN0YW5jZShwYXRjaFsib3B0aW9ucyJdLCBsaXN0KToKICAgICAgICBzeXMuZXhpdChmIkludmFsaWQgcGF0Y2ggb3B0aW9uczoge25hbWV9IikKICAgIGFwcHMgPSBwYXRjaFsiY29tcGF0aWJsZVBhY2thZ2VzIl0gb3IgW10KICAgIGlmIG5vdCBhcHBzOgogICAgICAgIHVuaXZlcnNhbC5hZGQobmFtZSkKICAgICAgICBpZiBwYXRjaFsiZGVmYXVsdCJdOgogICAgICAgICAgICBzeXMuZXhpdChmIlVuaXZlcnNhbCBwYXRjaCBtdXN0IGJlIG9wdC1pbjoge25hbWV9IikKICAgIGlmIG5hbWUgaW4geyJBZGQgRXh0cmEgbGFuZ3VhZ2VzIiwgIkRvd25sb2FkIHRyYWNrcyBmcm9tIGFueXdoZXJlIn0gYW5kIG5vdCBhcHBzOgogICAgICAgIHN5cy5leGl0KGYiTWlzc2luZyBhcHAgbWV0YWRhdGE6IHtuYW1lfSIpCiAgICBmb3IgYXBwIGluIGFwcHM6CiAgICAgICAgb3B0aW9uYWwgPSBhcHBbInBhY2thZ2VOYW1lIl0gPT0gImNvbS50dXlhLnNtYXJ0IiBhbmQgbmFtZSA9PSAiR21zQ29yZSBzdXBwb3J0IgogICAgICAgIGlmIHBhdGNoWyJkZWZhdWx0Il0gIT0gKG5vdCBvcHRpb25hbCk6CiAgICAgICAgICAgIHN5cy5leGl0KGYiVW5leHBlY3RlZCBwYXRjaCBkZWZhdWx0IGZvciB7YXBwWydwYWNrYWdlTmFtZSddfToge25hbWV9IikKICAgICAgICBpZiBhcHBbInBhY2thZ2VOYW1lIl0gIT0gImNvbS5zb3VuZGNsb3VkLmFuZHJvaWQiOgogICAgICAgICAgICBjb250aW51ZQogICAgICAgIGlmIG5vdCBhcHBbInRhcmdldHMiXSBvciBhbnkodFsidmVyc2lvbiJdIGlzIG5vdCBOb25lIG9yIHRbInZlcnNpb25Db2RlcyJdIGlzIG5vdCBOb25lIGZvciB0IGluIGFwcFsidGFyZ2V0cyJdKToKICAgICAgICAgICAgc3lzLmV4aXQoZiJWZXJzaW9uLXBpbm5lZCBTb3VuZENsb3VkIHBhdGNoOiB7bmFtZX0iKQogICAgICAgIGlmIChhcHBbImFwa0ZpbGVUeXBlIl0gIT0gIkFQS00iIG9yIG5vdCBhcHBbInNpZ25hdHVyZXMiXSBvcgogICAgICAgICAgICAgICAgbm90IGFsbChyZS5mdWxsbWF0Y2goIlthLWZBLUYwLTldezY0fSIsIHNpZykgZm9yIHNpZyBpbiBhcHBbInNpZ25hdHVyZXMiXSkgb3IKICAgICAgICAgICAgICAgIG5vdCByZS5mdWxsbWF0Y2goIiNbYS1mQS1GMC05XXs2fSIsIGFwcFsiYXBwSWNvbkNvbG9yIl0gb3IgIiIpIG9yCiAgICAgICAgICAgICAgICBub3QgUGF0aCgiLmdpdGh1Yi9hc3NldHMvYXBwcy9jb20uc291bmRjbG91ZC5hbmRyb2lkLnBuZyIpLmlzX2ZpbGUoKSk6CiAgICAgICAgICAgIHN5cy5leGl0KGYiSW5jb21wbGV0ZSBtZXRhZGF0YToge25hbWV9IikKZXhwZWN0ZWQgPSB7IlBuZyBPcHRpbWl6ZXIiLCAiUmVtb3ZlIEFkcyIsICJSZW1vdmUgQW5hbHl0aWNzIiwgIlJlbW92ZSBEdXBsaWNhdGUgR3JhcGhpY3MiLAogICAgICAgICAgICAiUmVtb3ZlIERlYnVnIEluZm8iLCAiUmVtb3ZlIExhbmd1YWdlcyIsICJTa2lwIFNwbGFzaCBTY3JlZW4iLCAiQ2hhbmdlIGluc3RhbGxlciBzb3VyY2UiLAogICAgICAgICAgICAiQ2xvbmUgYXBwIiwgIkRpc2FibGUgUGxheSBTdG9yZSB1cGRhdGVzIn0KaWYgbm90IGV4cGVjdGVkIDw9IHVuaXZlcnNhbDoKICAgIHN5cy5leGl0KGYiTWlzc2luZyB1bml2ZXJzYWwgcGF0Y2hlczoge3NvcnRlZChleHBlY3RlZCAtIHVuaXZlcnNhbCl9IikKcmVxdWlyZWQgPSB7IkRvd25sb2FkIHRyYWNrcyBmcm9tIGFueXdoZXJlIiwgIkhpZGUgQ2FzdCBpY29uIiwgIkhpZGUgSW5ib3ggaWNvbiIsCiAgICAgICAgICAgICJIaWRlIE5vdGlmaWNhdGlvbnMgaWNvbiIsICJBZGQgRXh0cmEgbGFuZ3VhZ2VzIn0Kb2Jzb2xldGUgPSB7IlJ1c3NpYW4gbGFuZ3VhZ2UiLCAiVmlldG5hbWVzZSBsYW5ndWFnZSIsICJWaWV0bmFtZXNlIHNlcnZlciBsYWJlbHMiLAogICAgICAgICAgICAiSG9vayBEb3dubG9hZCBidXR0b24iLCAiSGlkZSBwcm9maWxlIE1lc3NhZ2UgaWNvbiJ9CmlmIG5vdCByZXF1aXJlZCA8PSBuYW1lcyBvciBvYnNvbGV0ZSAmIG5hbWVzOgogICAgc3lzLmV4aXQoZiJNaXNzaW5nIHtzb3J0ZWQocmVxdWlyZWQgLSBuYW1lcyl9LCBvYnNvbGV0ZSB7c29ydGVkKG9ic29sZXRlICYgbmFtZXMpfSIpCmxhbmd1YWdlcyA9IG5leHQocCBmb3IgcCBpbiBjYXRhbG9nWyJwYXRjaGVzIl0gaWYgcFsibmFtZSJdID09ICJBZGQgRXh0cmEgbGFuZ3VhZ2VzIikKb3B0aW9ucyA9IHtvcHRbImtleSJdOiBvcHRbImRlZmF1bHQiXSBmb3Igb3B0IGluIGxhbmd1YWdlc1sib3B0aW9ucyJdfQppZiBvcHRpb25zLmdldCgidmkiKSBpcyBub3QgVHJ1ZSBvciBvcHRpb25zLmdldCgicnUiKSBpcyBub3QgRmFsc2U6CiAgICBzeXMuZXhpdCgiVW5leHBlY3RlZCBsYW5ndWFnZSBkZWZhdWx0cyIpCnJlc291cmNlcyA9IFBhdGgoInBhdGNoZXMvc3JjL21haW4vcmVzb3VyY2VzL3NvdW5kY2xvdWQiKQp0cmFuc2xhdGlvbnMgPSBbcmVzb3VyY2VzIC8gZiJ7a2luZH0te2xhbmd9LnhtbCIgZm9yIGxhbmcgaW4gKCJ2aSIsICJydSIpCiAgICAgICAgICAgICAgICBmb3Iga2luZCBpbiAoInN0cmluZ3MiLCAicGx1cmFscyIpXSArIFtyZXNvdXJjZXMgLyAiYXJyYXlzLXZpLnhtbCJdCmlmICItLXNvdXJjZSIgbm90IGluIHN5cy5hcmd2OgogICAgYnVuZGxlID0gUGF0aChmInBhdGNoZXMvYnVpbGQvbGlicy9wYXRjaGVzLXt2ZXJzaW9ufS5tcHAiKQogICAgd2l0aCBaaXBGaWxlKGJ1bmRsZSkgYXMgYXJjaGl2ZToKICAgICAgICBpZiBhcmNoaXZlLnRlc3R6aXAoKSBvciAiY2xhc3Nlcy5kZXgiIG5vdCBpbiBhcmNoaXZlLm5hbWVsaXN0KCk6CiAgICAgICAgICAgIHN5cy5leGl0KCJNaXNzaW5nIERFWCBvciBjb3JydXB0ZWQgTVBQIikKICAgICAgICBmb3IgbW9kdWxlIGluICgiZXh0ZW5zaW9uIiwgInZlcnNpb25jb2RlIik6CiAgICAgICAgICAgIGlmIGYiZXh0ZW5zaW9ucy97bW9kdWxlfS5tcGUiIG5vdCBpbiBhcmNoaXZlLm5hbWVsaXN0KCk6CiAgICAgICAgICAgICAgICBzeXMuZXhpdChmIk1pc3NpbmcgQW5kcm9pZCBleHRlbnNpb246IHttb2R1bGV9IikKICAgICAgICB0dXlhID0gUGF0aCgicGF0Y2hlcy9zcmMvbWFpbi9yZXNvdXJjZXMvdHV5YS9zdHJpbmdzLXZpLnhtbCIpCiAgICAgICAgaWYgYXJjaGl2ZS5yZWFkKCJ0dXlhL3N0cmluZ3MtdmkueG1sIikgIT0gdHV5YS5yZWFkX2J5dGVzKCk6CiAgICAgICAgICAgIHN5cy5leGl0KCJUdXlhIHRyYW5zbGF0aW9uIG1pc21hdGNoIikKICAgICAgICBwYW5lbCA9IFBhdGgoInBhdGNoZXMvc3JjL21haW4vcmVzb3VyY2VzL3R1eWEvbnFsLXR1eWEtcGFuZWwuanMiKQogICAgICAgIGlmIGFyY2hpdmUucmVhZCgidHV5YS9ucWwtdHV5YS1wYW5lbC5qcyIpICE9IHBhbmVsLnJlYWRfYnl0ZXMoKToKICAgICAgICAgICAgc3lzLmV4aXQoIlR1eWEgZGV2aWNlIHBhbmVsIHNjcmlwdCBtaXNtYXRjaCIpCiAgICAgICAgZm9yIHBhdGggaW4gdHJhbnNsYXRpb25zOgogICAgICAgICAgICBpZiBhcmNoaXZlLnJlYWQoZiJzb3VuZGNsb3VkL3twYXRoLm5hbWV9IikgIT0gcGF0aC5yZWFkX2J5dGVzKCk6CiAgICAgICAgICAgICAgICBzeXMuZXhpdChmIlRyYW5zbGF0aW9uIG1pc21hdGNoOiB7cGF0aH0iKQpmb3IgcGF0aCBpbiB0cmFuc2xhdGlvbnM6CiAgICBlbnRyaWVzID0gW2UuYXR0cmliWyJuYW1lIl0gZm9yIGUgaW4gRVQucGFyc2UocGF0aCkuZ2V0cm9vdCgpXQogICAgaWYgbm90IGVudHJpZXMgb3IgbGVuKHNldChlbnRyaWVzKSkgIT0gbGVuKGVudHJpZXMpOgogICAgICAgIHN5cy5leGl0KGYiSW52YWxpZCByZXNvdXJjZSBuYW1lcyBpbiB7cGF0aH0iKQogICAgcHJpbnQoZiJ7cGF0aC5uYW1lfToge2xlbihlbnRyaWVzKX0iKQpwcmludChmIntsZW4obmFtZXMpfSBwYXRjaGVzLCB2e3ZlcnNpb259IikK
+"""Validate the generated Morphe catalog and packaged translations before publishing."""
+import json
+import re
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from zipfile import ZipFile
+
+catalog = json.loads(Path("patches-list.json").read_text())
+version = catalog["version"]
+if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+    sys.exit("Expected a stable semantic version")
+names = set()
+universal = set()
+for patch in catalog["patches"]:
+    name = patch["name"]
+    if not name or name in names or not patch["description"] or not patch["category"]:
+        sys.exit(f"Invalid or duplicate patch: {name}")
+    names.add(name)
+    if not isinstance(patch["default"], bool) or not isinstance(patch["options"], list):
+        sys.exit(f"Invalid patch options: {name}")
+    apps = patch["compatiblePackages"] or []
+    if not apps:
+        universal.add(name)
+        if patch["default"]:
+            sys.exit(f"Universal patch must be opt-in: {name}")
+    if name in {"Add Extra languages", "Download tracks from anywhere"} and not apps:
+        sys.exit(f"Missing app metadata: {name}")
+    for app in apps:
+        optional = app["packageName"] == "com.tuya.smart" and name == "GmsCore support"
+        if patch["default"] != (not optional):
+            sys.exit(f"Unexpected patch default for {app['packageName']}: {name}")
+        if app["packageName"] != "com.soundcloud.android":
+            continue
+        if not app["targets"] or any(t["version"] is not None or t["versionCodes"] is not None for t in app["targets"]):
+            sys.exit(f"Version-pinned SoundCloud patch: {name}")
+        if (app["apkFileType"] != "APKM" or not app["signatures"] or
+                not all(re.fullmatch("[a-fA-F0-9]{64}", sig) for sig in app["signatures"]) or
+                not re.fullmatch("#[a-fA-F0-9]{6}", app["appIconColor"] or "") or
+                not Path(".github/assets/apps/com.soundcloud.android.png").is_file()):
+            sys.exit(f"Incomplete metadata: {name}")
+expected = {"Png Optimizer", "Remove Ads", "Remove Analytics", "Remove Duplicate Graphics",
+            "Remove Debug Info", "Remove Languages", "Skip Splash Screen", "Change installer source",
+            "Clone app", "Disable Play Store updates"}
+if not expected <= universal:
+    sys.exit(f"Missing universal patches: {sorted(expected - universal)}")
+required = {"Download tracks from anywhere", "Hide Cast icon", "Hide Inbox icon",
+            "Hide Notifications icon", "Add Extra languages"}
+obsolete = {"Russian language", "Vietnamese language", "Vietnamese server labels",
+            "Hook Download button", "Hide profile Message icon"}
+if not required <= names or obsolete & names:
+    sys.exit(f"Missing {sorted(required - names)}, obsolete {sorted(obsolete & names)}")
+languages = next(p for p in catalog["patches"] if p["name"] == "Add Extra languages")
+options = {opt["key"]: opt["default"] for opt in languages["options"]}
+if options.get("vi") is not True or options.get("ru") is not False:
+    sys.exit("Unexpected language defaults")
+resources = Path("patches/src/main/resources/soundcloud")
+translations = [resources / f"{kind}-{lang}.xml" for lang in ("vi", "ru")
+                for kind in ("strings", "plurals")] + [resources / "arrays-vi.xml"]
+if "--source" not in sys.argv:
+    bundle = Path(f"patches/build/libs/patches-{version}.mpp")
+    with ZipFile(bundle) as archive:
+        if archive.testzip() or "classes.dex" not in archive.namelist():
+            sys.exit("Missing DEX or corrupted MPP")
+        for module in ("extension", "versioncode"):
+            if f"extensions/{module}.mpe" not in archive.namelist():
+                sys.exit(f"Missing Android extension: {module}")
+        tuya = Path("patches/src/main/resources/tuya/strings-vi.xml")
+        if archive.read("tuya/strings-vi.xml") != tuya.read_bytes():
+            sys.exit("Tuya translation mismatch")
+        panel = Path("patches/src/main/resources/tuya/nql-tuya-panel.js")
+        if archive.read("tuya/nql-tuya-panel.js") != panel.read_bytes():
+            sys.exit("Tuya device panel script mismatch")
+        for path in translations:
+            if archive.read(f"soundcloud/{path.name}") != path.read_bytes():
+                sys.exit(f"Translation mismatch: {path}")
+for path in translations:
+    entries = [e.attrib["name"] for e in ET.parse(path).getroot()]
+    if not entries or len(set(entries)) != len(entries):
+        sys.exit(f"Invalid resource names in {path}")
+    print(f"{path.name}: {len(entries)}")
+print(f"{len(names)} patches, v{version}")
