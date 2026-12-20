@@ -102,79 +102,6 @@ val soundCloudMenuPatch = bytecodePatch(
         }.singleOrNull() ?: error("Cannot safely identify SoundCloud Application.super.onCreate()")
         startup.addInstructions(superIndex + 1,
             "invoke-static/range {v$receiver .. v$receiver}, $OPTIONS->startup(Landroid/app/Application;)V")
-        // Only the secondary artwork layer. Keep the actual artwork, pager and actions.
-        runCatching { methodsOf("features/feed/ui/components/following/FeedArtworkBackgroundKt") }
-            .getOrNull()?.filter { m ->
-                m.returnType == "V" && m.accessFlags and 8 != 0 &&
-                    m.parameterTypes.map { it.toString() } == listOf("I", "Landroidx/compose/runtime/Composer;",
-                        "Landroidx/compose/ui/Modifier;", "Ljava/lang/String;", "Z") &&
-                    (m.implementation?.registerCount ?: 0) > 5 &&
-                    m.instructions.any {
-                        ((it as? ReferenceInstruction)?.reference as? MethodReference)
-                            ?.definingClass?.endsWith("/SingletonAsyncImageKt;") == true
-                    }
-            }?.forEach { it.guard("invoke-static {}, $OPTIONS->lightFeed()Z") }
-        // Remove just the recipient strip at the two sheet call sites, before composition.
-        for (screen in listOf("track/TrackBottomSheetFragment", "playlist/PlaylistBottomSheetDialogFragment")) {
-            val sheet = runCatching { methodsOf("features/bottomsheet/$screen") }.getOrNull() ?: continue
-            for (method in sheet) {
-                if (method.implementation == null) continue
-                method.instructions.toList().forEachIndexed { index, ins ->
-                    val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
-                    if ((ins.opcode == Opcode.INVOKE_STATIC_RANGE || ins.opcode == Opcode.INVOKE_STATIC)
-                        && ref?.definingClass == "${APP_ROOT}ui/components/compose/social/SendToBarKt;"
-                        && ref.returnType == "V" && ref.parameterTypes.firstOrNull()?.toString() == "Ljava/util/List;"
-                        && ref.parameterTypes.any { it.toString().endsWith("/Composer;") })
-                        method.replaceInstruction(index, "nop")
-                }
-            }
-        }
-        for (owner in listOf("SlidingPlayerController\$1", "MiniPlayerLargeScreenSlider")) {
-            val slider = runCatching { methodsOf("playback/ui/$owner") }.getOrNull() ?: continue
-            for (method in slider) {
-                if (method.implementation == null) continue
-                val callback = owner.startsWith("Sliding")
-                if (callback && (method.returnType != "V" ||
-                        method.parameterTypes.map { it.toString() } != listOf(VIEW_TYPE, "F"))) continue
-                val code = method.instructions.toList()
-                code.forEachIndexed { index, ins ->
-                    if (ins.opcode != Opcode.INVOKE_VIRTUAL || ins !is FiveRegisterInstruction ||
-                        ins.registerCount != 2) return@forEachIndexed
-                    val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
-                        ?: return@forEachIndexed
-                    val target = when {
-                        ref.definingClass == VIEW_TYPE && ref.name == "setLayoutParams" ->
-                            "slideLayout(Landroid/view/View;Landroid/view/ViewGroup\$LayoutParams;)V"
-                        ref.definingClass.endsWith("/AppCompatActivity;") && ref.name == "findViewById"
-                            && ref.returnType == VIEW_TYPE -> "slideView(Landroid/app/Activity;I)Landroid/view/View;"
-                        ref.definingClass == "Landroid/view/Window;" && ref.name == "setStatusBarColor" ->
-                            "slideStatus(Landroid/view/Window;I)V"
-                        else -> return@forEachIndexed
-                    }
-                    method.replaceInstruction(index, "invoke-static {v${ins.registerC}, v${ins.registerD}}, $OPTIONS->$target")
-                }
-                if (!callback) continue
-                // Negative sheet offsets still drive geometry above this point. Only the
-                // downstream expansion listeners receive the same clamped zero every frame.
-                val clamp = code.indices.singleOrNull { i ->
-                    val ref = (code[i] as? ReferenceInstruction)?.reference as? MethodReference
-                    ref?.definingClass == "Ljava/lang/Math;" && ref.name == "max" && ref.returnType == "F"
-                        && code.getOrNull(i+1)?.opcode == Opcode.MOVE_RESULT
-                        && code.getOrNull(i+2)?.opcode == Opcode.IGET_OBJECT
-                } ?: continue
-                val value = (code[clamp+1] as OneRegisterInstruction).registerA
-                val field = code[clamp+2] as TwoRegisterInstruction
-                val scratch = field.registerA
-                val controller = field.registerB
-                if (value > 15 || scratch == controller || scratch == value || controller == value) continue
-                method.addInstructionsWithLabels(clamp+2, """
-                    invoke-static {v$controller, v$value}, $OPTIONS->repeatCollapsed(Ljava/lang/Object;F)Z
-                    move-result v$scratch
-                    if-eqz v$scratch, :dispatchSlide
-                    return-void
-                """.trimIndent(), ExternalLabel("dispatchSlide", method.getInstruction(clamp+2)))
-            }
-        }
         methodsOf("settings/main/SettingsFragment").single {
             it.name == "onCreateView" && it.returnType == VIEW_TYPE
         }.beforeReturn(Opcode.RETURN_OBJECT) { r ->
@@ -273,47 +200,134 @@ val soundCloudHomePatch = bytecodePatch(
     }
 }
 
-val soundCloudKeyboardPatch = bytecodePatch(
-    name = "Disable automatic search keyboard",
-    description = "Prevents the keyboard from opening automatically on the Search tab. Tap the search field to type.",
+val soundCloudMotionPatch = bytecodePatch(
+    name = "Reduce UI lag",
+    description = "Reduces player and Feed transition work, skips decorative Feed backgrounds and removes the Send to strip and Share heading from track and playlist menus.",
     default = true,
 ) {
     compatibleWith(soundcloud)
     category(INTERFACE)
-    dependsOn(soundCloudMenuPatch)
+    dependsOn(soundCloudExtension)
     execute {
-        // Only intercept the toolbar state collector. A user tap still follows the native path.
-        val collector = runCatching {
-            methodsOf("search/SearchFragment\$subscribeToToolbarState\$1").single { it.name == "invokeSuspend" }
-        }.getOrNull()
-        val calls = collector?.instructions?.toList().orEmpty()
-        val focus = calls.indexOfFirst {
-            val ref = (it as? ReferenceInstruction)?.reference as? MethodReference
-            ref?.name == "requestFocus" && ref.parameterTypes.isEmpty() && ref.definingClass == VIEW_TYPE
+        installSoundCloudOption("Motion")
+        // Match command payloads, not the minified method names. A Show or Expand
+        // between two Hide requests must never be swallowed.
+        val behaviour = runCatching { methodsOf("player/ui/behaviour/DefaultPlayerBehaviour") }.getOrNull()
+        val commands = behaviour.orEmpty().mapNotNull { method ->
+            if (method.returnType != "V" || method.parameterTypes.isNotEmpty() ||
+                method.accessFlags and 8 != 0 || (method.implementation?.registerCount ?: 0) < 2)
+                return@mapNotNull null
+            val command = method.instructions.mapNotNull {
+                ((it as? ReferenceInstruction)?.reference as? FieldReference)?.type
+            }.filter { it.startsWith("${APP_ROOT}events/PlayerUICommand\$") }.distinct().singleOrNull()
+                ?: return@mapNotNull null
+            method to command
         }
-        val show = calls.indexOfFirst {
-            val ref = (it as? ReferenceInstruction)?.reference as? MethodReference
-            ref != null && ref.definingClass.endsWith("/KeyboardHelper;") &&
-                ref.parameterTypes.singleOrNull()?.toString() == VIEW_TYPE && ref.returnType == "V" &&
-                runCatching {
-                    mutableClassDefBy(ref.definingClass).methods.any { candidate ->
-                        candidate.name == ref.name && candidate.implementation != null && candidate.instructions.any { ins ->
-                            ((ins as? ReferenceInstruction)?.reference as? MethodReference)?.name == "showSoftInput"
+        if (commands.any { it.second.endsWith("\$ShowPlayer;") } &&
+            commands.any { it.second.endsWith("\$HidePlayer;") }) {
+            commands.forEach { (method, command) ->
+                if (command.endsWith("\$HidePlayer;")) {
+                    method.addInstructionsWithLabels(0, """
+                        invoke-static/range {p0 .. p0}, $OPTIONS->repeatHide(Ljava/lang/Object;)Z
+                        move-result v0
+                        if-eqz v0, :hidePlayer
+                        return-void
+                    """.trimIndent(), ExternalLabel("hidePlayer", method.getInstruction(0)))
+                } else method.addInstructions(0, "invoke-static {}, $OPTIONS->resetHide()V")
+            }
+        }
+        // Only the secondary artwork layer. Keep the actual artwork, pager and actions.
+        runCatching { methodsOf("features/feed/ui/components/following/FeedArtworkBackgroundKt") }
+            .getOrNull()?.filter { m ->
+                m.returnType == "V" && m.accessFlags and 8 != 0 &&
+                    m.parameterTypes.map { it.toString() } == listOf("I", "Landroidx/compose/runtime/Composer;",
+                        "Landroidx/compose/ui/Modifier;", "Ljava/lang/String;", "Z") &&
+                    (m.implementation?.registerCount ?: 0) > 5 &&
+                    m.instructions.any {
+                        ((it as? ReferenceInstruction)?.reference as? MethodReference)
+                            ?.definingClass?.endsWith("/SingletonAsyncImageKt;") == true
+                    }
+            }?.forEach { it.addInstructions(0, "return-void") }
+        // Remove just the recipient strip at the two sheet call sites, before composition.
+        for (screen in listOf("track/TrackBottomSheetFragment", "playlist/PlaylistBottomSheetDialogFragment")) {
+            val sheet = runCatching { methodsOf("features/bottomsheet/$screen") }.getOrNull() ?: continue
+            for (method in sheet) {
+                if (method.implementation == null) continue
+                val sheetCode = method.instructions.toList()
+                sheetCode.forEachIndexed { index, ins ->
+                    val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
+                    if ((ins.opcode == Opcode.INVOKE_STATIC_RANGE || ins.opcode == Opcode.INVOKE_STATIC)
+                        && ref?.definingClass == "${APP_ROOT}ui/components/compose/social/SendToBarKt;"
+                        && ref.returnType == "V" && ref.parameterTypes.firstOrNull()?.toString() == "Ljava/util/List;"
+                        && ref.parameterTypes.any { it.toString().endsWith("/Composer;") })
+                    {
+                        method.replaceInstruction(index, "nop")
+                        // The title has its own conditional Compose group after SendToBar.
+                        // Use its existing empty branch so Composer bookkeeping stays paired.
+                        val empty = (index+1 until minOf(index+6, sheetCode.size)).firstOrNull { pos ->
+                            val call = (sheetCode[pos] as? ReferenceInstruction)?.reference as? MethodReference
+                            call?.definingClass == "Ljava/util/Collection;" && call.name == "isEmpty"
+                        } ?: return@forEachIndexed
+                        val result = sheetCode.getOrNull(empty+1) as? OneRegisterInstruction ?: return@forEachIndexed
+                        val jump = sheetCode.getOrNull(empty+2) as? OneRegisterInstruction ?: return@forEachIndexed
+                        if (result.opcode == Opcode.MOVE_RESULT && jump.opcode == Opcode.IF_NEZ &&
+                            result.registerA == jump.registerA &&
+                            sheetCode.drop(empty+3).take(4).any {
+                                val field = (it as? ReferenceInstruction)?.reference as? FieldReference
+                                field?.name == "share" && field.type == "I"
+                            }) {
+                            method.replaceInstruction(empty+1, "const/16 v${result.registerA}, 0x1")
                         }
                     }
-                }.getOrDefault(false)
+                }
+            }
         }
-        if (collector != null && focus >= 0 && show > focus &&
-            calls[focus] is FiveRegisterInstruction && calls[show] is FiveRegisterInstruction &&
-            calls[focus + 1].opcode != Opcode.MOVE_RESULT && calls[show].opcode == Opcode.INVOKE_VIRTUAL) {
-            val input = (calls[show] as FiveRegisterInstruction).registerD
-            val field = (calls[focus] as FiveRegisterInstruction).registerC
-            collector.replaceInstruction(show, "invoke-static {v$input}, $OPTIONS->showKeyboard($VIEW_TYPE)V")
-            collector.replaceInstruction(focus, "invoke-static {v$field}, $OPTIONS->focusSearch($VIEW_TYPE)V")
-        } else {
-            screen("search/SearchFragment", "search")
+        for (owner in listOf("SlidingPlayerController\$1", "MiniPlayerLargeScreenSlider")) {
+            val slider = runCatching { methodsOf("playback/ui/$owner") }.getOrNull() ?: continue
+            for (method in slider) {
+                if (method.implementation == null) continue
+                val callback = owner.startsWith("Sliding")
+                if (callback && (method.returnType != "V" ||
+                        method.parameterTypes.map { it.toString() } != listOf(VIEW_TYPE, "F"))) continue
+                val code = method.instructions.toList()
+                code.forEachIndexed { index, ins ->
+                    if (ins.opcode != Opcode.INVOKE_VIRTUAL || ins !is FiveRegisterInstruction ||
+                        ins.registerCount != 2) return@forEachIndexed
+                    val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
+                        ?: return@forEachIndexed
+                    val target = when {
+                        ref.definingClass == VIEW_TYPE && ref.name == "setLayoutParams" ->
+                            "slideLayout(Landroid/view/View;Landroid/view/ViewGroup\$LayoutParams;)V"
+                        ref.definingClass.endsWith("/AppCompatActivity;") && ref.name == "findViewById"
+                            && ref.returnType == VIEW_TYPE -> "slideView(Landroid/app/Activity;I)Landroid/view/View;"
+                        ref.definingClass == "Landroid/view/Window;" && ref.name == "setStatusBarColor" ->
+                            "slideStatus(Landroid/view/Window;I)V"
+                        else -> return@forEachIndexed
+                    }
+                    method.replaceInstruction(index, "invoke-static {v${ins.registerC}, v${ins.registerD}}, $OPTIONS->$target")
+                }
+                if (!callback) continue
+                // Negative sheet offsets still drive geometry above this point. Only the
+                // downstream expansion listeners receive the same clamped zero every frame.
+                val clamp = code.indices.singleOrNull { i ->
+                    val ref = (code[i] as? ReferenceInstruction)?.reference as? MethodReference
+                    ref?.definingClass == "Ljava/lang/Math;" && ref.name == "max" && ref.returnType == "F"
+                        && code.getOrNull(i+1)?.opcode == Opcode.MOVE_RESULT
+                        && code.getOrNull(i+2)?.opcode == Opcode.IGET_OBJECT
+                } ?: continue
+                val value = (code[clamp+1] as OneRegisterInstruction).registerA
+                val field = code[clamp+2] as TwoRegisterInstruction
+                val scratch = field.registerA
+                val controller = field.registerB
+                if (value > 15 || scratch == controller || scratch == value || controller == value) continue
+                method.addInstructionsWithLabels(clamp+2, """
+                    invoke-static {v$controller, v$value}, $OPTIONS->repeatCollapsed(Ljava/lang/Object;F)Z
+                    move-result v$scratch
+                    if-eqz v$scratch, :dispatchSlide
+                    return-void
+                """.trimIndent(), ExternalLabel("dispatchSlide", method.getInstruction(clamp+2)))
+            }
         }
-        installSoundCloudOption("Keyboard")
     }
 }
 

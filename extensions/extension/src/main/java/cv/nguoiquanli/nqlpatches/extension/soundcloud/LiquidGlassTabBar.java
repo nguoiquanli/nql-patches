@@ -1,5 +1,7 @@
 package cv.nguoiquanli.nqlpatches.extension.soundcloud;
 
+// Adapted from 2kshoka/morphe-patches v1.11.1.
+
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
@@ -10,11 +12,14 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.RectF;
+import android.graphics.RenderEffect;
+import android.graphics.RenderNode;
 import android.graphics.RuntimeShader;
 import android.graphics.Shader;
 import android.graphics.drawable.ColorDrawable;
@@ -43,6 +48,8 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.WeakHashMap;
 
@@ -50,23 +57,27 @@ import java.util.WeakHashMap;
  * Liquid Glass bottom navigation for SoundCloud.
  *
  * - Floating rounded capsule at the bottom, tabs inside it.
- * - Translucent surfaces and local highlights without replaying activity content.
+ * - Real-time backdrop blur + refraction + RGB dispersion behind the bar and the mini-player capsule.
  * - Sliding glass "lens" over the selected tab (drag across tabs to switch).
  * - The stock Search tab is untouched; the middle "+" tab is drawn transparent, without a label.
  *
+ * The look is fixed (no settings screen): transparency 75%, refraction 30dp, blur 4dp, RGB 1.0.
  */
 @SuppressLint({"NewApi", "ClickableViewAccessibility"})
 public final class LiquidGlassTabBar {
 
     private static final String TAG = "LiquidGlass";
 
-    private static final float TRANSPARENCY_PCT = 12f;
+    private static final float TRANSPARENCY_PCT = 50f;
     private static final float CAPSULE_MARGIN_DP = 14f;
     // logcat showed the stock tab row flipping between 56dp and 66dp (an animated Material transition that
     // runs when a tab is selected); the 56dp state is the correct one, so the row is pinned to it
     private static final float MENU_HEIGHT_DP = 56f;
     // how far above the bar the grown lens (and the glass behind it) may reach
     private static final float LENS_OVERFLOW_DP = 24f;
+    private static final float REFRACTION_DP = 30f;
+    private static final float BLUR_DP = 4f;
+    private static final float DISPERSION = 1.2f;
 
     // Only marks views that already have a controller. The controller is kept alive by the listeners
     // it registers on the bar itself, so this map must not reference it.
@@ -220,7 +231,21 @@ public final class LiquidGlassTabBar {
         private final GlassBackgroundDrawable bgDrawable;
         private final GlassOverlayDrawable fgDrawable;
 
+        private RuntimeShader barShader;
+        private RuntimeShader pillDispersionShader;
         private RuntimeShader highlightShader;
+        private RuntimeShader miniLensShader;
+
+        private RenderNode backdropNode;
+        private RenderNode barGlassNode;
+        private RenderNode pillCombinedNode;
+        private RenderNode pillGlassNode;
+
+        private RenderEffect baseEffect;
+        private float baseEffectBlurPx = -1f;
+        private final float[] barKey = new float[8];
+        private final float[] barKeyLast = new float[8];
+        private boolean barValid = false;
 
         private final ArrayList<View> visibleTabs = new ArrayList<>();
         private final ArrayList<RectF> tabRects = new ArrayList<>();
@@ -246,6 +271,11 @@ public final class LiquidGlassTabBar {
         private final float[] tmpCX = new float[1];
         private final float[] tmpW = new float[1];
 
+        private final HashSet<View> ancestorSet = new HashSet<>();
+        private final ArrayList<View> baseChain = new ArrayList<>();
+        private final int[] tmpLoc3 = new int[2];
+        private Drawable themeWindowBg;
+        private boolean baseLogged = false;
         private final WeakHashMap<View, Drawable> miniOriginalBg = new WeakHashMap<>();
         private final WeakHashMap<View, MiniPlayerGlassDrawable> miniDrawables = new WeakHashMap<>();
         private ViewGroup miniPager;
@@ -261,6 +291,7 @@ public final class LiquidGlassTabBar {
         private final int[] tmpLoc2 = new int[2];
 
         private boolean attached = false;
+        private boolean capturing = false;
         private boolean frameScheduled = false;
         private boolean failureLogged = false;
         private long lastFrameNs = 0L;
@@ -301,6 +332,11 @@ public final class LiquidGlassTabBar {
             this.bgDrawable = new GlassBackgroundDrawable();
             this.fgDrawable = new GlassOverlayDrawable();
             if (Build.VERSION.SDK_INT >= 33) {
+                // Each shader is compiled on its own: if one fails on a given GPU/ROM, the matching effect
+                // falls back to plain translucent drawing (every call site null-checks them).
+                barShader = safeShader(LiquidGlassControls.PILL_REFRACTION_DISPERSION_SHADER);
+                pillDispersionShader = safeShader(LiquidGlassControls.PILL_REFRACTION_DISPERSION_SHADER);
+                miniLensShader = safeShader(LiquidGlassControls.PILL_REFRACTION_DISPERSION_SHADER);
                 highlightShader = safeShader(INTERACTIVE_HIGHLIGHT_SHADER);
             }
         }
@@ -334,17 +370,13 @@ public final class LiquidGlassTabBar {
             if (bar.isAttachedToWindow()) onViewAttachedToWindow(bar);
         }
 
-        private boolean wakeScheduled;
-
         void wakeMiniVisualizer() {
-            if (!attached || wakeScheduled) return;
-            wakeScheduled = true;
+            if (!attached) return;
             bar.post(() -> {
-                wakeScheduled = false;
-                if (!attached || SystemClock.uptimeMillis() < deferStyleUntil || isPlayerExpanded()) return;
+                if (!attached || isPlayerExpanded()) return;
                 for (View page : miniDrawables.keySet()) {
                     if (page != null && page.isAttachedToWindow() && page.isShown()) {
-                        page.postInvalidateDelayed(33L);
+                        page.postInvalidateOnAnimation();
                     }
                 }
             });
@@ -399,8 +431,6 @@ public final class LiquidGlassTabBar {
                 frameScheduled = false;
             }
             restoreAllMiniStyles();
-            bar.removeCallbacks(idleRefresh);
-            refreshPending = false;
             unhookWindowTouch();
         }
 
@@ -425,10 +455,9 @@ public final class LiquidGlassTabBar {
 
         @Override
         public void onViewDetachedFromWindow(View v) {
+            bar.removeCallbacks(resumeCapture);
+            settleAt = 0;
             attached = false;
-            bar.removeCallbacks(refreshGlass);
-            deferStyleUntil = 0;
-            lastSheetY = Integer.MIN_VALUE;
             try {
                 if (registeredObserver != null && registeredObserver.isAlive()) {
                     registeredObserver.removeOnPreDrawListener(this);
@@ -440,10 +469,9 @@ public final class LiquidGlassTabBar {
                 Choreographer.getInstance().removeFrameCallback(this);
                 frameScheduled = false;
             }
-            bar.removeCallbacks(idleRefresh);
-            refreshPending = false;
             unhookWindowTouch();
             setLensOverflow(false);
+            barValid = false;
         }
 
         @Override
@@ -544,7 +572,6 @@ public final class LiquidGlassTabBar {
         // The bar only takes touches that start on it. Everything else (capsule swipes, the full-screen
         // player, lists) goes straight to the app, untouched.
         private boolean interceptWindowTouch(MotionEvent ev) {
-            if (!directBarCapture && ev.getActionMasked() != MotionEvent.ACTION_DOWN) return false;
             if (!attached || !bar.isShown() || bar.getWidth() <= 0) return false;
             float rawX = ev.getRawX();
             float rawY = ev.getRawY();
@@ -677,41 +704,10 @@ public final class LiquidGlassTabBar {
             return false;
         }
 
-        private static boolean isSearchToken(String s) {
-            return s.contains("search") || s.contains("tìm kiếm") || s.contains("tìm kiếm") || s.contains("tim kiem");
-        }
-
-        private boolean containsSearchText(View v) {
-            if (v instanceof TextView) {
-                CharSequence t = ((TextView) v).getText();
-                if (t != null && isSearchToken(t.toString().toLowerCase(Locale.ROOT))) return true;
-            } else if (v instanceof ViewGroup) {
-                ViewGroup vg = (ViewGroup) v;
-                for (int i = 0; i < vg.getChildCount(); i++) {
-                    if (containsSearchText(vg.getChildAt(i))) return true;
-                }
-            }
-            return false;
-        }
-
-        private boolean isSearchTabView(View child) {
-            if (child == null) return false;
-            int itemId = getTabItemId(child);
-            if (itemId != View.NO_ID && itemId != 0) {
-                try {
-                    String entry = child.getResources().getResourceEntryName(itemId).toLowerCase(Locale.ROOT);
-                    if (isSearchToken(entry)) return true;
-                } catch (Throwable ignored) {
-                }
-            }
-            CharSequence cd = child.getContentDescription();
-            if (cd != null && isSearchToken(cd.toString().toLowerCase(Locale.ROOT))) return true;
-            return containsSearchText(child);
-        }
-
         private void dispatchTabClick(int visibleIndex) {
             if (visibleIndex < 0 || visibleIndex >= visibleTabs.size()) return;
             final View tabView = visibleTabs.get(visibleIndex);
+            if (PatchMenu.hasMotion() && !isTabViewSelected(tabView)) deferCapture(320);
             boolean beforeSelected = isTabViewSelected(tabView);
             boolean handled = false;
             try {
@@ -729,37 +725,6 @@ public final class LiquidGlassTabBar {
                     } catch (Throwable ignored) {
                     }
                 }
-            }
-            // Search: tap it a second time right after the screen has switched, so the search field
-            // opens immediately instead of needing a second tap from the user.
-            if (!beforeSelected && tabView != plusTabView && isSearchTabView(tabView)) {
-                final long startMs = SystemClock.uptimeMillis();
-                final long[] lastLayout = {startMs};
-                final View root = bar.getRootView();
-                final ViewTreeObserver.OnGlobalLayoutListener layoutListener =
-                        () -> lastLayout[0] = SystemClock.uptimeMillis();
-                root.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
-                bar.postOnAnimation(new Runnable() {
-                    @Override
-                    public void run() {
-                        long now = SystemClock.uptimeMillis();
-                        boolean timeout = now - startMs > 600L;
-                        boolean settled = now - startMs >= 120L && now - lastLayout[0] >= 60L;
-                        boolean alive = attached && tabView.isAttachedToWindow();
-                        if (!alive || timeout || settled) {
-                            ViewTreeObserver vto = root.getViewTreeObserver();
-                            if (vto.isAlive()) vto.removeOnGlobalLayoutListener(layoutListener);
-                            if (alive) {
-                                try {
-                                    tabView.performClick();
-                                } catch (Throwable ignored) {
-                                }
-                            }
-                            return;
-                        }
-                        bar.postOnAnimation(this);
-                    }
-                });
             }
         }
 
@@ -798,8 +763,8 @@ public final class LiquidGlassTabBar {
             return s.contains("upload") || s.contains("create") || s.contains("plus")
                     || s.contains("record") || s.contains("compose")
                     || s.contains("tạo") || s.contains("tao moi")
-                    || s.contains("tạo") || s.contains("tạo mới") || s.contains("tải")
-                    || s.contains("thêm");
+                    || s.contains("создат") || s.contains("создай") || s.contains("загруз")
+                    || s.contains("добавить");
         }
 
         private boolean containsPlusText(View v) {
@@ -984,7 +949,7 @@ public final class LiquidGlassTabBar {
                 if (isPlus) {
                     plusTabView = child;
                     stylePlusTab(child);
-                } else if (scanPlus) {
+                } else {
                     normalizeTabLabelSize(child);
                 }
                 if (child.getVisibility() == View.VISIBLE && child.getWidth() > 0 && child.getHeight() > 0) {
@@ -1118,11 +1083,22 @@ public final class LiquidGlassTabBar {
 
         // ------------------------------------------------------------------ mini-player capsule
 
+        // True while some capsule page is on screen and the full-screen player is not open. Looks at every
+        // styled page, not only the one the pill reference points to: that one can be the off-screen
+        // neighbour, which made every other track skip its backdrop update.
+        private boolean isMiniPlayerCollapsedAndVisible() {
+            if (isPlayerExpanded()) return false;
+            for (View v : miniDrawables.keySet()) {
+                if (v != null && v.isAttachedToWindow() && v.isShown() && v.getWidth() > 0) return true;
+            }
+            return miniPlayerPill != null && miniPlayerPill.isShown() && miniPlayerPill.getWidth() > 0;
+        }
+
         private boolean isPlayerExpanded() {
             if (miniPlayerSheet == null || !miniPlayerSheet.isShown()) return false;
             View root = bar.getRootView();
             int rootH = root != null ? root.getHeight() : 0;
-            return rootH > 0 && miniPlayerSheet.getY() < rootH / 2;
+            return rootH > 0 && miniPlayerSheet.getTop() < rootH / 2;
         }
 
         private void applyMiniStyle(View page) {
@@ -1143,7 +1119,7 @@ public final class LiquidGlassTabBar {
                 miniOriginalBg.put(page, current);
                 page.setBackground(d);
             }
-            if (page.willNotDraw()) page.setWillNotDraw(false);
+            page.setWillNotDraw(false);
         }
 
         private void restoreMiniStyle(View page) {
@@ -1359,64 +1335,302 @@ public final class LiquidGlassTabBar {
             return null;
         }
 
-        // ------------------------------------------------------------------ transition-aware styling
+        // ------------------------------------------------------------------ backdrop capture
 
-        private long lastStyleMs, deferStyleUntil;
-        private int lastSheetY = Integer.MIN_VALUE;
+        private long settleAt;
+        private int sheetY = Integer.MIN_VALUE, barY = Integer.MIN_VALUE;
+        private final Runnable resumeCapture = this::resumeAfterMotion;
 
-        private final Runnable refreshGlass = this::resumeGlass;
-
-        private boolean refreshPending;
-        private final Runnable idleRefresh = this::refreshAfterDraw;
-        private void refreshAfterDraw() {
-            refreshPending = false;
-            if (!attached || !bar.isShown()) return;
-            try {
-                if (SystemClock.uptimeMillis() < deferStyleUntil) {
-                    refreshPending = true;
-                    bar.postDelayed(idleRefresh, 260);
-                    return;
-                }
-                if (isPlayerExpanded()) return;
-                if (deferStyleUntil != 0) {
-                    deferStyleUntil = 0;
-                    resumeGlass();
-                }
-                syncTabState(false);
-                long now = SystemClock.uptimeMillis();
-                if (now - lastStyleMs >= 1200) {
-                    lastStyleMs = now;
-                    locateAndStyleMiniPlayer();
-                }
-            } catch (Throwable t) { logOnce(t); }
+        private void deferCapture(long millis) {
+            boolean scheduled = settleAt != 0;
+            settleAt = Math.max(settleAt, SystemClock.uptimeMillis()+millis);
+            if (!scheduled) bar.postDelayed(resumeCapture, millis);
         }
-
-        private void resumeGlass() {
-            if (!attached || isPlayerExpanded()) return;
-            bar.invalidate();
-            wakeMiniVisualizer();
+        private void resumeAfterMotion() {
+            long remaining = settleAt - SystemClock.uptimeMillis();
+            if (remaining > 0 && attached) {
+                bar.postDelayed(resumeCapture,remaining);
+                return;
+            }
+            settleAt = 0;
+            if (attached) {
+                bar.invalidate();
+                wakeMiniVisualizer();
+            }
         }
 
         @Override
         public boolean onPreDraw() {
-            if (!attached) return true;
+            if (capturing || !attached) return true;
             try {
-                if (miniPlayerSheet != null && miniPlayerSheet.isAttachedToWindow()) {
-                    int y = Math.round(miniPlayerSheet.getY());
-                    if (lastSheetY != y) {
-                        lastSheetY = y;
-                        deferStyleUntil = SystemClock.uptimeMillis() + 250;
-                    }
+                if (PatchMenu.hasMotion()) {
+                    // Reuse the last rendered backdrop while the host moves the sheet.
+                    int y = miniPlayerSheet != null ? Math.round(miniPlayerSheet.getY()) : Integer.MIN_VALUE;
+                    int nav = Math.round(bar.getY());
+                    if ((sheetY != Integer.MIN_VALUE && y != sheetY) ||
+                            (barY != Integer.MIN_VALUE && nav != barY)) deferCapture(96);
+                    sheetY = y;
+                    barY = nav;
+                    if (settleAt == 0 && PatchMenu.hidingPlayer()) deferCapture(96);
+                    if (settleAt != 0 || isPlayerExpanded()) return true;
                 }
-                // Never walk or mutate the tab/player tree during drawing.
-                if (!refreshPending && bar.isShown()) {
-                    refreshPending = true;
-                    bar.postDelayed(idleRefresh, 300);
+                syncTabState(false);
+                locateAndStyleMiniPlayer();
+
+                if (Build.VERSION.SDK_INT < 29) return true;
+                buildAncestorSet();
+                if (bar.getWidth() > 0 && bar.getHeight() > 0 && bar.isShown()) {
+                    captureBarBackdrop();
+                }
+                if (isMiniPlayerCollapsedAndVisible()) {
+                    captureMiniPages();
                 }
             } catch (Throwable t) {
+                capturing = false;
                 logOnce(t);
             }
             return true;
+        }
+
+        // A glass node references its backdrop node by pointer, so the backdrop only has to exist (even
+        // empty) when the glass is recorded. If a capsule page is first drawn off screen, its backdrop has
+        // not been captured yet; without this the page would be recorded WITHOUT glass and, since sliding
+        // does not re-record it, stay see-through until it is scrolled away and back.
+        private void ensureRecorded(RenderNode node, int w, int h) {
+            if (node.hasDisplayList()) return;
+            node.setPosition(0, 0, w, h);
+            node.beginRecording(w, h);
+            node.endRecording();
+        }
+
+        private void buildAncestorSet() {
+            ancestorSet.clear();
+            collectAncestors(bar);
+            collectAncestors(miniPlayerSheet);
+            collectAncestors(miniPlayerPill);
+            for (View v : miniDrawables.keySet()) collectAncestors(v);
+        }
+
+        private void collectAncestors(View target) {
+            if (target == null) return;
+            ViewParent p = target.getParent();
+            while (p instanceof View) {
+                ancestorSet.add((View) p);
+                p = p.getParent();
+            }
+        }
+
+        private boolean isScrim(View v, int rootW, int rootH) {
+            if (v instanceof ViewGroup) return false;
+            if (v.getWidth() < rootW * 0.9f || v.getHeight() < rootH * 0.9f) return false;
+            Drawable bg = v.getBackground();
+            if (!(bg instanceof ColorDrawable)) return false;
+            int c = ((ColorDrawable) bg).getColor();
+            int a = Color.alpha(c);
+            if (a <= 0 || a >= 255) return false;
+            return Math.max(Color.red(c), Math.max(Color.green(c), Color.blue(c))) < 80;
+        }
+
+        /**
+         * Draws {@code view} into the backdrop without the glass targets. (rl, rt, rr, rb) is the
+         * recorded area in {@code view}'s own coordinates, children that cannot reach it are skipped.
+         * Each child is drawn in its own try/catch so one misbehaving view cannot blank the rest, and
+         * child alpha / scale / rotation are honoured so the backdrop matches what is on screen.
+         */
+        private void drawViewExcludingTargets(Canvas c, View view, float rl, float rt, float rr, float rb,
+                                              int rootW, int rootH) {
+            if (!ancestorSet.contains(view)) {
+                view.draw(c);
+                return;
+            }
+            if (!(view instanceof ViewGroup)) return;
+            ViewGroup vg = (ViewGroup) view;
+            Drawable bg = vg.getBackground();
+            if (bg != null) bg.draw(c);
+            float margin = dpf(48f);
+            for (int i = 0; i < vg.getChildCount(); i++) {
+                View child = vg.getChildAt(i);
+                if (child == bar || child == miniPlayerSheet || child == miniPlayerPill
+                        || child.getVisibility() != View.VISIBLE || miniDrawables.containsKey(child)) continue;
+                float alpha = child.getAlpha();
+                if (alpha <= 0f) continue;
+                if (isScrim(child, rootW, rootH)) continue;
+                float ox = child.getLeft() + child.getTranslationX() - vg.getScrollX();
+                float oy = child.getTop() + child.getTranslationY() - vg.getScrollY();
+                float cl = rl - ox;
+                float ct = rt - oy;
+                float cr = rr - ox;
+                float cb = rb - oy;
+                if (cr < -margin || cl > child.getWidth() + margin
+                        || cb < -margin || ct > child.getHeight() + margin) continue;
+                int save = c.save();
+                try {
+                    c.translate(ox, oy);
+                    float sx = child.getScaleX();
+                    float sy = child.getScaleY();
+                    float rot = child.getRotation();
+                    if (sx != 1f || sy != 1f || rot != 0f) {
+                        float px = child.getPivotX();
+                        float py = child.getPivotY();
+                        c.translate(px, py);
+                        if (rot != 0f) c.rotate(rot);
+                        c.scale(sx, sy);
+                        c.translate(-px, -py);
+                    }
+                    if (alpha < 0.999f) {
+                        c.saveLayerAlpha(-margin, -margin, child.getWidth() + margin, child.getHeight() + margin,
+                                Math.round(alpha * 255f));
+                    }
+                    drawViewExcludingTargets(c, child, cl, ct, cr, cb, rootW, rootH);
+                } catch (Throwable t) {
+                    if (!failureLogged) {
+                        failureLogged = true;
+                        Log.e(TAG, "backdrop: failed to draw " + child.getClass().getName(), t);
+                    }
+                } finally {
+                    c.restoreToCount(save);
+                }
+            }
+        }
+
+        // Saturation + blur part of the glass effect. It only depends on the blur size, so it is built
+        // once instead of three native effect objects per frame.
+        private RenderEffect getBaseEffect() {
+            float blurPx = BLUR_DP > 0.2f ? dpf(BLUR_DP) : 0f;
+            if (baseEffect == null || baseEffectBlurPx != blurPx) {
+                ColorMatrix cm = new ColorMatrix();
+                cm.setSaturation(1.5f);
+                RenderEffect chain = RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(cm));
+                if (blurPx > 0f) {
+                    chain = RenderEffect.createChainEffect(
+                            RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP), chain);
+                }
+                baseEffect = chain;
+                baseEffectBlurPx = blurPx;
+            }
+            return baseEffect;
+        }
+
+        private void captureBarBackdrop() {
+            View root = bar.getRootView();
+            if (root == null) return;
+            int rootW = root.getWidth();
+            int rootH = root.getHeight();
+            bar.getLocationInWindow(tmpLoc);
+            // bar slid completely off screen (e.g. full-screen player): nothing to refract
+            if (rootH > 0 && tmpLoc[1] >= rootH) return;
+            if (backdropNode == null) backdropNode = new RenderNode("sc_liquid_backdrop");
+            // the backdrop starts lensPad() above the bar, so the grown lens has real content to refract
+            int pad = lensPad();
+            captureBackdrop(backdropNode, tmpLoc[0], tmpLoc[1] - pad, bar.getWidth(), bar.getHeight() + pad,
+                    root, rootW, rootH);
+        }
+
+        /**
+         * Every capsule page gets its own backdrop, recorded at the page's current position on screen.
+         * The glass node of a page only references that backdrop, so while the page slides (a move that
+         * does not re-record the page itself) the glass keeps showing live content behind it.
+         */
+        private void captureMiniPages() {
+            View pill = miniPlayerPill;
+            if (pill == null) return;
+            View root = pill.getRootView();
+            if (root == null) return;
+            int rootW = root.getWidth();
+            int rootH = root.getHeight();
+            if (rootW <= 0 || rootH <= 0) return;
+            for (View page : miniDrawables.keySet()) {
+                MiniPlayerGlassDrawable d = miniDrawables.get(page);
+                if (d == null || page == null || !page.isAttachedToWindow() || !page.isShown()) continue;
+                int w = page.getWidth();
+                int h = page.getHeight();
+                if (w <= 0 || h <= 0) continue;
+                page.getLocationInWindow(tmpLoc);
+                if (tmpLoc[0] + w <= 0 || tmpLoc[0] >= rootW || tmpLoc[1] >= rootH) continue;
+                if (d.backdropNode == null) d.backdropNode = new RenderNode("sc_mini_backdrop");
+                captureBackdrop(d.backdropNode, tmpLoc[0], tmpLoc[1], w, h, root, rootW, rootH);
+            }
+        }
+
+                private void drawBackdropBase(Canvas c, View content, int winLeft, int winTop, int rootW, int rootH) {
+            baseChain.clear();
+            ViewParent p = content.getParent();
+            while (p instanceof View) {
+                baseChain.add((View) p);
+                p = p.getParent();
+            }
+            boolean any = false;
+            for (int i = baseChain.size() - 1; i >= 0; i--) {
+                View a = baseChain.get(i);
+                Drawable d = a.getBackground();
+                if (d == null || d.getBounds().isEmpty()) continue;
+                a.getLocationInWindow(tmpLoc3);
+                int save = c.save();
+                c.translate(tmpLoc3[0] - winLeft, tmpLoc3[1] - winTop);
+                d.draw(c);
+                c.restoreToCount(save);
+                any = true;
+            }
+            if (!any) {
+                if (themeWindowBg == null) {
+                    try {
+                        TypedValue tv = new TypedValue();
+                        Context ctx = content.getContext();
+                        if (ctx.getTheme().resolveAttribute(android.R.attr.windowBackground, tv, true)) {
+                            if (tv.type >= TypedValue.TYPE_FIRST_COLOR_INT
+                                    && tv.type <= TypedValue.TYPE_LAST_COLOR_INT) {
+                                themeWindowBg = new ColorDrawable(tv.data);
+                            } else if (tv.resourceId != 0) {
+                                themeWindowBg = ctx.getDrawable(tv.resourceId);
+                            }
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+                if (themeWindowBg != null) {
+                    themeWindowBg.setBounds(0, 0, rootW, rootH);
+                    int save = c.save();
+                    c.translate(-winLeft, -winTop);
+                    themeWindowBg.draw(c);
+                    c.restoreToCount(save);
+                    any = true;
+                }
+            }
+            if (!baseLogged) {
+                baseLogged = true;
+                Log.i(TAG, "backdrop base drawn: " + any + ", parents with background: " + baseChain.size());
+            }
+                }
+
+        private void captureBackdrop(RenderNode node, int winLeft, int winTop, int w, int h,
+                                     View root, int rootW, int rootH) {
+            if (w <= 0 || h <= 0) return;
+            View content = root.findViewById(android.R.id.content);
+            if (content == null) content = root;
+            content.getLocationInWindow(tmpLoc2);
+            float dx = tmpLoc2[0] - winLeft;
+            float dy = tmpLoc2[1] - winTop;
+
+            node.setPosition(0, 0, w, h);
+
+            // Recorded area in content coordinates (inverse of the translate below).
+            float rl = -dx;
+            float rt = -dy;
+            float rr = rl + w;
+            float rb = rt + h;
+
+            capturing = true;
+            Canvas c = node.beginRecording(w, h);
+              try {
+                drawBackdropBase(c, content, winLeft, winTop, rootW, rootH);
+                c.translate(dx, dy);
+                drawViewExcludingTargets(c, content, rl, rt, rr, rb, rootW, rootH);
+            } catch (Throwable t) {
+                logOnce(t);
+            } finally {
+                node.endRecording();
+                capturing = false;
+            }
         }
 
         // ------------------------------------------------------------------ geometry / helpers
@@ -1544,6 +1758,11 @@ public final class LiquidGlassTabBar {
             private final MiniPlayerVisualizer visualizer = new MiniPlayerVisualizer();
             private final RectF rect = new RectF();
             private final Path path = new Path();
+            private final float[] key = new float[16];
+            private final float[] keyLast = new float[16];
+            private boolean valid = false;
+            private RenderNode glassNode;
+            private RenderNode backdropNode;
 
             @Override
             public void draw(Canvas canvas) {
@@ -1559,13 +1778,12 @@ public final class LiquidGlassTabBar {
 
             private void drawImpl(Canvas canvas) {
                 Callback cb = getCallback();
-                if (!(cb instanceof View)) return;
+                if (capturing || !(cb instanceof View)) return;
                 View page = (View) cb;
                 int w = page.getWidth();
                 int h = page.getHeight();
                 if (w <= 0 || h <= 0) return;
 
-                if (h > dp(140f) || isPlayerExpanded()) return;
                 boolean dark = isDarkTheme();
                 rect.set(dpf(2f), dpf(2f), w - dpf(2f), h - dpf(2f));
                 float radius = rect.height() * 0.5f;
@@ -1574,12 +1792,60 @@ public final class LiquidGlassTabBar {
                 path.addRoundRect(rect, radius, radius, Path.Direction.CW);
                 canvas.clipPath(path);
 
+                if (Build.VERSION.SDK_INT >= 33 && miniLensShader != null
+                        && canvas.isHardwareAccelerated()) {
+                    if (backdropNode == null) backdropNode = new RenderNode("sc_mini_backdrop");
+                    ensureRecorded(backdropNode, w, h);
+                    float refPx = dpf(REFRACTION_DP * 0.75f);
+
+                    float[] k = key;
+                    k[0] = w;
+                    k[1] = h;
+                    k[2] = rect.left;
+                    k[3] = rect.top;
+                    k[4] = rect.width();
+                    k[5] = rect.height();
+                    k[6] = radius;
+                    k[7] = refPx;
+                    k[8] = density;
+                    if (glassNode == null) glassNode = new RenderNode("sc_mini_glass");
+                    if (!valid || !Arrays.equals(k, keyLast) || !glassNode.hasDisplayList()) {
+                        glassNode.setPosition(0, 0, w, h);
+
+                        RenderEffect chain = getBaseEffect();
+                        miniLensShader.setFloatUniform("size", rect.width(), rect.height());
+                        miniLensShader.setFloatUniform("offset", -rect.left, -rect.top);
+                        miniLensShader.setFloatUniform("cornerRadii", new float[]{radius, radius, radius, radius});
+                        miniLensShader.setFloatUniform("refractionHeight", refPx);
+                        miniLensShader.setFloatUniform("refractionAmount", -refPx);
+                        miniLensShader.setFloatUniform("depthEffect", 0f);
+                        miniLensShader.setFloatUniform("chromaticAberration", DISPERSION * 0.45f);
+                        // the effect snapshots the uniforms right here, so the shared shader can be
+                        // reused by the next page straight away
+                        chain = RenderEffect.createChainEffect(
+                                RenderEffect.createRuntimeShaderEffect(miniLensShader, "content"), chain);
+                        glassNode.setRenderEffect(chain);
+
+                        // The node only references this page's live backdrop; it is re-recorded every
+                        // frame at the page's current screen position, so nothing is baked in here.
+                        Canvas gc = glassNode.beginRecording(w, h);
+                        try {
+                            gc.drawRenderNode(backdropNode);
+                        } finally {
+                            glassNode.endRecording();
+                        }
+                        System.arraycopy(k, 0, keyLast, 0, k.length);
+                        valid = true;
+                    }
+                    canvas.drawRenderNode(glassNode);
+                }
+
                 int surfAlpha = computeSurfaceTintAlpha(dark);
                 surfacePaint.setColor(dark ? Color.argb(surfAlpha, 24, 24, 28) : Color.argb(surfAlpha, 245, 247, 252));
                 canvas.drawRoundRect(rect, radius, radius, surfacePaint);
 
-                if (SystemClock.uptimeMillis() >= deferStyleUntil && !isPlayerExpanded() && PatchMenu.active("visualizer") && visualizer.draw(canvas, page, rect, radius, density)) {
-                    page.postInvalidateDelayed(33L);
+                if (settleAt == 0 && !isPlayerExpanded() && PatchMenu.active("visualizer") && visualizer.draw(canvas, page, rect, radius, density)) {
+                    page.postInvalidateOnAnimation();
                 }
 
                 drawBloomRim(canvas, rect, radius, 0.75f, -45f);
@@ -1616,7 +1882,7 @@ public final class LiquidGlassTabBar {
             }
 
             private void drawImpl(Canvas canvas) {
-
+                if (capturing) return;
                 int w = bar.getWidth();
                 int h = bar.getHeight();
                 if (w <= 0 || h <= 0) return;
@@ -1624,6 +1890,50 @@ public final class LiquidGlassTabBar {
                 if (outerRect.width() <= 0f || outerRect.height() <= 0f) return;
                 boolean dark = isDarkTheme();
                 canvas.clipPath(capsulePath);
+
+                if (Build.VERSION.SDK_INT >= 33 && barShader != null && canvas.isHardwareAccelerated()) {
+                    if (backdropNode == null) backdropNode = new RenderNode("sc_liquid_backdrop");
+                    final int pad = lensPad();
+                    ensureRecorded(backdropNode, w, h + pad);
+                    float refPx = dpf(REFRACTION_DP);
+                    float[] k = barKey;
+                    k[0] = w;
+                    k[1] = h;
+                    k[2] = refPx;
+                    k[3] = density;
+                    k[4] = outerRect.left;
+                    k[5] = outerRect.top;
+                    k[6] = outerRect.width();
+                    k[7] = outerRect.height();
+                    if (!barValid || !Arrays.equals(k, barKeyLast)
+                            || barGlassNode == null || !barGlassNode.hasDisplayList()) {
+                        if (barGlassNode == null) barGlassNode = new RenderNode("sc_bar_glass");
+                        // node coordinates start pad above the bar (y' = y + pad)
+                        barGlassNode.setPosition(0, -pad, w, h);
+
+                        barShader.setFloatUniform("size", outerRect.width(), outerRect.height());
+                        barShader.setFloatUniform("offset", -outerRect.left, -(outerRect.top + pad));
+                        barShader.setFloatUniform("cornerRadii",
+                                new float[]{capsuleRadius, capsuleRadius, capsuleRadius, capsuleRadius});
+                        barShader.setFloatUniform("refractionHeight", refPx);
+                        barShader.setFloatUniform("refractionAmount", -refPx);
+                        barShader.setFloatUniform("depthEffect", 0f);
+                        barShader.setFloatUniform("chromaticAberration", DISPERSION * 0.45f);
+                        RenderEffect chain = RenderEffect.createChainEffect(
+                                RenderEffect.createRuntimeShaderEffect(barShader, "content"), getBaseEffect());
+                        barGlassNode.setRenderEffect(chain);
+
+                        Canvas gc = barGlassNode.beginRecording(w, h + pad);
+                        try {
+                            gc.drawRenderNode(backdropNode);
+                        } finally {
+                            barGlassNode.endRecording();
+                        }
+                        System.arraycopy(k, 0, barKeyLast, 0, k.length);
+                        barValid = true;
+                    }
+                    canvas.drawRenderNode(barGlassNode);
+                }
 
                 int surfAlpha = computeSurfaceTintAlpha(dark);
                 tintPaint.setColor(dark ? Color.argb(surfAlpha, 24, 24, 28) : Color.argb(surfAlpha, 245, 247, 252));
@@ -1646,11 +1956,23 @@ public final class LiquidGlassTabBar {
             }
         }
 
-        /** Sliding glass lens over the selected tab (grows while pressed / dragged). */
+        /** Sliding glass lens over the selected tab (grows and refracts while pressed / dragged). */
         private final class GlassOverlayDrawable extends Drawable {
             private final Paint highlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             private final Paint pillSurfacePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             private final Paint innerShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint accentMatrixPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            GlassOverlayDrawable() {
+                ColorMatrix cm = new ColorMatrix(new float[]{
+                        1.05f, 0f, 0f, 0f, 12f,
+                        0f, 0.55f, 0f, 0f, 0f,
+                        0f, 0f, 0.26f, 0f, 0f,
+                        0f, 0f, 0f, 1f, 0f
+                });
+                accentMatrixPaint.setColorFilter(new ColorMatrixColorFilter(cm));
+            }
+
             @Override
             public void draw(Canvas canvas) {
                 int saved = canvas.save();
@@ -1664,7 +1986,7 @@ public final class LiquidGlassTabBar {
             }
 
             private void drawImpl(Canvas canvas) {
-                if (tabRects.isEmpty()) return;
+                if (capturing || tabRects.isEmpty()) return;
                 int w = bar.getWidth();
                 int h = bar.getHeight();
                 if (w <= 0 || h <= 0) return;
@@ -1725,6 +2047,58 @@ public final class LiquidGlassTabBar {
                 clipPath.reset();
                 clipPath.addRoundRect(pillRect, pillRadius, pillRadius, Path.Direction.CW);
                 canvas.clipPath(clipPath);
+
+                ViewGroup menu = getMenuView();
+                if (Build.VERSION.SDK_INT >= 33 && barGlassNode != null && barGlassNode.hasDisplayList()
+                        && canvas.isHardwareAccelerated()) {
+                    if (pillCombinedNode == null) pillCombinedNode = new RenderNode("sc_pill_combined");
+                    if (pillGlassNode == null) pillGlassNode = new RenderNode("sc_pill_glass");
+
+                    pillCombinedNode.setPosition(0, -pad, w, h);
+                    pillGlassNode.setPosition(0, -pad, w, h);
+
+                    Canvas cc = pillCombinedNode.beginRecording(w, h + pad);
+                    try {
+                        cc.translate(0f, pad);
+                        cc.drawRenderNode(barGlassNode);
+                        if (menu != null) {
+                            float tabScale = 1f + 0.16f * pressProgress;
+                            cc.save();
+                            cc.scale(tabScale, tabScale, centerX, centerY);
+                            cc.translate(menu.getLeft() + menu.getTranslationX(), menu.getTop() + menu.getTranslationY());
+                            int layer = cc.saveLayer(0f, 0f, menu.getWidth(), menu.getHeight(), accentMatrixPaint);
+                            menu.draw(cc);
+                            cc.restoreToCount(layer);
+                            cc.restore();
+                        }
+                    } finally {
+                        pillCombinedNode.endRecording();
+                    }
+
+                    if (pressProgress > 0.01f && pillDispersionShader != null) {
+                        float pRefH = dpf(REFRACTION_DP * 0.45f) * pressProgress;
+                        float pRefA = dpf(REFRACTION_DP * 0.62f) * pressProgress;
+                        pillDispersionShader.setFloatUniform("size", pillRect.width(), pillRect.height());
+                        pillDispersionShader.setFloatUniform("offset", -pillRect.left, -(pillRect.top + pad));
+                        pillDispersionShader.setFloatUniform("cornerRadii", new float[]{pillRadius, pillRadius, pillRadius, pillRadius});
+                        pillDispersionShader.setFloatUniform("refractionHeight", Math.max(1f, pRefH));
+                        pillDispersionShader.setFloatUniform("refractionAmount", -Math.max(1f, pRefA));
+                        pillDispersionShader.setFloatUniform("depthEffect", 1f);
+                        pillDispersionShader.setFloatUniform("chromaticAberration", DISPERSION);
+                        pillGlassNode.setRenderEffect(RenderEffect.createRuntimeShaderEffect(pillDispersionShader, "content"));
+                    } else {
+                        pillGlassNode.setRenderEffect(null);
+                    }
+
+                    Canvas pg = pillGlassNode.beginRecording(w, h + pad);
+                    try {
+                        pg.translate(0f, pad);
+                        pg.drawRenderNode(pillCombinedNode);
+                    } finally {
+                        pillGlassNode.endRecording();
+                    }
+                    canvas.drawRenderNode(pillGlassNode);
+                }
 
                 int restAlpha = Math.round(28f * (1f - pressProgress));
                 pillSurfacePaint.setColor(dark

@@ -6,7 +6,6 @@ import android.content.res.Configuration;
 import android.graphics.*;
 import android.graphics.drawable.*;
 import android.view.*;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
 import java.util.*;
 
@@ -32,7 +31,7 @@ public final class PatchMenu {
     public static boolean hasVisualizer() { return false; }
     public static boolean hasTheme() { return false; }
     public static boolean hasHome() { return false; }
-    public static boolean hasKeyboard() { return false; }
+    public static boolean hasMotion() { return false; }
     public static boolean hasLibrary() { return false; }
     public static boolean hasSettings() { return false; }
     public static boolean hasTabs() { return false; }
@@ -316,9 +315,6 @@ public final class PatchMenu {
             edit.setOnClickListener(v -> editTitle(c,edit));
             list.addView(edit,-1,-2);
         }
-        if (hasKeyboard()) toggle(list,"keyboard",tr("Disable automatic search keyboard","Tắt tự mở bàn phím tìm kiếm"));
-        toggle(list,"lightFeed",tr("Skip decorative Feed backgrounds","Bỏ ảnh nền trang trí trong Feed"));
-        toggle(list,"lightSlide",tr("Skip redundant player layouts","Bỏ cập nhật bố cục trình phát trùng lặp"));
         if (hasGlass()) toggle(list,"glass",tr("Liquid Glass tab bar","Thanh điều hướng Liquid Glass"));
         if (hasVisualizer()) toggle(list,"visualizer",tr("Miniplayer visualizer","Hiệu ứng âm thanh trình phát thu nhỏ"));
         if (hasCast()) toggle(list,"cast",tr("Hide Cast controls","Ẩn điều khiển truyền phát"));
@@ -381,7 +377,6 @@ public final class PatchMenu {
             SurfaceColors.install(c.getApplicationContext(),value);
         restart(c);
     }
-    public static boolean lightFeed() { return active("lightFeed"); }
 
     // A single slide can look up the same toolbar and player views ten times per frame.
     // Keep only attached views from this activity, for the duration of a short burst.
@@ -391,7 +386,6 @@ public final class PatchMenu {
     private static long slideCacheUntil;
 
     public static View slideView(Activity activity, int id) {
-        if (!active("lightSlide")) return activity.findViewById(id);
         long now = android.os.SystemClock.uptimeMillis();
         if (slideOwner.get() != activity || now >= slideCacheUntil) {
             slideOwner = new java.lang.ref.WeakReference<>(activity);
@@ -408,8 +402,21 @@ public final class PatchMenu {
 
     private static java.lang.ref.WeakReference<Object> zeroOwner = new java.lang.ref.WeakReference<>(null);
     private static long lastZero;
+    private static long hiddenAt;
+    private static java.lang.ref.WeakReference<Object> hiddenBy = new java.lang.ref.WeakReference<>(null);
+    public static void resetHide() { hiddenAt = 0; }
+    public static boolean repeatHide(Object sender) {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (hiddenAt != 0 && hiddenBy.get() == sender && now-hiddenAt < 250) return true;
+        hiddenBy = new java.lang.ref.WeakReference<>(sender);
+        hiddenAt = now;
+        return false;
+    }
+    static boolean hidingPlayer() {
+        return hiddenAt != 0 && android.os.SystemClock.uptimeMillis()-hiddenAt < 250;
+    }
     public static boolean repeatCollapsed(Object owner, float expansion) {
-        if (expansion != 0f || !active("lightSlide")) {
+        if (expansion != 0f) {
             lastZero = 0;
             return false;
         }
@@ -423,7 +430,7 @@ public final class PatchMenu {
 
     @SuppressWarnings("deprecation")
     public static void slideStatus(Window window, int color) {
-        if (!active("lightSlide") || window.getStatusBarColor() != color)
+        if (window.getStatusBarColor() != color)
             window.setStatusBarColor(color);
     }
 
@@ -431,7 +438,7 @@ public final class PatchMenu {
     // submitted dimensions, not v.getLayoutParams() with itself.
     private static final Map<View, int[]> sizes = new WeakHashMap<>();
     public static void slideLayout(View v, ViewGroup.LayoutParams p) {
-        if (!active("lightSlide") || p == null || p != v.getLayoutParams()) {
+        if (p == null || p != v.getLayoutParams()) {
             sizes.remove(v);
             v.setLayoutParams(p);
             return;
@@ -498,6 +505,14 @@ public final class PatchMenu {
     }
     private static final Map<TextView, Float> titleSizes = new WeakHashMap<>();
     private static String homeCaption;
+    private static final Set<TextView> scaledHome = Collections.newSetFromMap(new WeakHashMap<>());
+    private static void anchorTitle(TextView title) {
+        title.setPivotX(title.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL
+                ? title.getWidth()-title.getCompoundPaddingRight() : title.getCompoundPaddingLeft());
+        title.setPivotY(Math.max(0,title.getBaseline()));
+    }
+    private static final View.OnLayoutChangeListener titleLayout =
+            (v,l,t,r,b,ol,ot,or,ob) -> anchorTitle((TextView)v);
     private static final Set<View> titleViews = Collections.newSetFromMap(new WeakHashMap<>());
     public static void titleView(View v) {
         if (!titleViews.add(v)) return;
@@ -526,7 +541,23 @@ public final class PatchMenu {
                 float base = titleSizes.computeIfAbsent(title, t -> t.getTextSize());
                 boolean home = (homeCaption != null && homeCaption.contentEquals(title.getText()))
                         || "Home".contentEquals(title.getText()) || "Trang chủ".contentEquals(title.getText());
-                float size = base + unit * (home ? 3 : 1.5f);
+                // Keep the native text metrics so the toolbar does not grow downwards.
+                if (home && base > 0) {
+                    if (Math.abs(title.getTextSize()-base) > .5f)
+                        title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, base);
+                    if (scaledHome.add(title)) title.addOnLayoutChangeListener(titleLayout);
+                    anchorTitle(title);
+                    float zoom = 1f + 3f * unit / base;
+                    title.setScaleX(zoom);
+                    title.setScaleY(zoom);
+                    return;
+                }
+                if (scaledHome.remove(title)) {
+                    title.removeOnLayoutChangeListener(titleLayout);
+                    title.setScaleX(1f);
+                    title.setScaleY(1f);
+                }
+                float size = base + unit * 1.5f;
                 if (Math.abs(title.getTextSize()-size) > .5f)
                     title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size);
             }
@@ -662,46 +693,5 @@ public final class PatchMenu {
                 ((ViewGroup)toolbar).addView(title,-2,-2);
             }
         });
-    }
-    public static void focusSearch(View input) {
-        init(input.getContext());
-        if (!enabled("keyboard")) input.requestFocus();
-    }
-    public static void showKeyboard(View input) {
-        init(input.getContext());
-        if (enabled("keyboard")) return;
-        InputMethodManager ime=input.getContext().getSystemService(InputMethodManager.class);
-        if (ime!=null) ime.showSoftInput(input,InputMethodManager.SHOW_IMPLICIT);
-    }
-    public static void search(View root) {
-        init(root.getContext());
-        if (!enabled("keyboard")) return;
-        root.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
-            @Override public void onGlobalLayout() {
-                if (!root.isShown() || !prepare(root)) return;
-                root.getViewTreeObserver().removeOnGlobalLayoutListener(this);
-            }
-        });
-    }
-    private static boolean prepare(View v) {
-        if (v instanceof EditText) {
-            EditText field=(EditText)v;
-            field.setShowSoftInputOnFocus(false);
-            InputMethodManager ime=field.getContext().getSystemService(InputMethodManager.class);
-            if (ime!=null && field.hasFocus()) ime.hideSoftInputFromWindow(field.getWindowToken(),0);
-            field.setOnTouchListener((view,event) -> {
-                if (event.getActionMasked()==MotionEvent.ACTION_DOWN) {
-                    field.setShowSoftInputOnFocus(true);
-                    field.setOnTouchListener(null);
-                }
-                return false;
-            });
-            return true;
-        }
-        if (v instanceof ViewGroup) {
-            ViewGroup g=(ViewGroup)v;
-            for (int i=0;i<g.getChildCount();i++) if (prepare(g.getChildAt(i))) return true;
-        }
-        return false;
     }
 }
