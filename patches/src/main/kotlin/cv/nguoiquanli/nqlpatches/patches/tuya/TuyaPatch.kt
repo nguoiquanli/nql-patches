@@ -91,7 +91,7 @@ val spoofTuyaSignaturePatch = patch(
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_TUYA_SMART)
-    category("Features")
+    category("Feature")
     extendWith("extensions/extension.mpe")
 
     execute {
@@ -108,16 +108,12 @@ val spoofTuyaSignaturePatch = patch(
                 val method = mutable.methods.firstOrNull {
                     it.name == original.name && it.parameterTypes == original.parameterTypes
                 } ?: return@forEach
-                val returns = method.implementation?.instructions?.withIndex()
-                    ?.filter { it.value.opcode == Opcode.RETURN_VOID }
-                    ?.map { it.index } ?: return@forEach
-                returns.reversed().forEach { index ->
-                    method.addInstructions(
-                        index,
-                        "invoke-static { p1 }, Lcv/nguoiquanli/nqlpatches/extension/universal/SignatureSpoof;->install(Landroid/content/Context;)V",
-                    )
-                    hooked++
-                }
+                // The spoof must run before the app's own attachBaseContext body can touch PackageManager.
+                method.addInstructions(
+                    0,
+                    "invoke-static { p1 }, Lcv/nguoiquanli/nqlpatches/extension/universal/SignatureSpoof;->install(Landroid/content/Context;)V",
+                )
+                hooked++
             }
         }
         if (hooked == 0) {

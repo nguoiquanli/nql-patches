@@ -13,6 +13,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.lang.reflect.Method;
 import java.util.Base64;
 import java.util.Map;
 
@@ -86,6 +87,7 @@ public final class SignatureSpoof {
             field.setAccessible(true);
             field.set(null, creator);
         } catch (Throwable ignored) { }
+        exemptHiddenApi();
         clearStatic(PackageManager.class, "sPackageInfoCache");
         clearStatic(Parcel.class, "mCreators");
         clearStatic(Parcel.class, "sPairedCreators");
@@ -99,6 +101,22 @@ public final class SignatureSpoof {
             if (value instanceof Map) ((Map<?, ?>) value).clear();
             else if (value != null) value.getClass().getMethod("clear").invoke(value);
         } catch (Throwable ignored) { }
+    }
+
+    /** Android 9+ blocks the hidden fields used by the creator/cache fallback unless the process opts out. */
+    private static void exemptHiddenApi() {
+        if (Build.VERSION.SDK_INT < 28) return;
+        try {
+            Method forName = Class.class.getDeclaredMethod("forName", String.class);
+            Method getDeclaredMethod = Class.class.getDeclaredMethod("getDeclaredMethod", String.class, Class[].class);
+            Class<?> vmRuntime = (Class<?>) forName.invoke(null, "dalvik.system.VMRuntime");
+            Method getRuntime = (Method) getDeclaredMethod.invoke(vmRuntime, "getRuntime", (Object) null);
+            Method setExemptions = (Method) getDeclaredMethod.invoke(
+                vmRuntime, "setHiddenApiExemptions", new Class<?>[]{String[].class});
+            setExemptions.invoke(getRuntime.invoke(null), (Object) new String[]{"L"});
+        } catch (Throwable ignored) {
+            // The IPackageManager proxy remains useful even when the cache fallback is blocked.
+        }
     }
 
     private static void patchCachedPackageInfo(Context context) {
