@@ -477,35 +477,6 @@
       "options": []
     },
     {
-      "name": "Spoof Tuya Smart signature",
-      "description": "Makes Tuya Smart see its original signing certificate after the patched APK is resigned.",
-      "default": true,
-      "category": "Feature",
-      "compatiblePackages": [
-        {
-          "packageName": "com.tuya.smart",
-          "name": "Tuya Smart",
-          "description": null,
-          "apkFileType": "APKM",
-          "appIconColor": "#FF5A1F",
-          "signatures": [
-            "93219fc273e2200f4adee5f7191dc656ba2a2d7b2ff5d24cd55c4b6155001e40"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": null,
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
       "name": "GmsCore support",
       "description": "Makes \"Sign in with Google\" work by signing in through microG RE (GmsCore) instead of Google Play services. Needs microG RE installed and signed in to a Google account.",
       "default": false,
@@ -1434,6 +1405,35 @@
       "default": false,
       "category": "Universal",
       "compatiblePackages": null,
+      "options": []
+    },
+    {
+      "name": "Spoof Tuya Smart signature",
+      "description": "Makes Tuya Smart see its original signing certificate after the patched APK is resigned.",
+      "default": true,
+      "category": "Feature",
+      "compatiblePackages": [
+        {
+          "packageName": "com.tuya.smart",
+          "name": "Tuya Smart",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FF5A1F",
+          "signatures": [
+            "93219fc273e2200f4adee5f7191dc656ba2a2d7b2ff5d24cd55c4b6155001e40"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": null,
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
       "options": []
     },
     {
