@@ -1,0 +1,595 @@
+package cv.nguoiquanli.nqlpatches.extension.soundcloud;
+
+import android.app.*;
+import android.content.*;
+import android.content.res.Configuration;
+import android.graphics.*;
+import android.graphics.drawable.*;
+import android.view.*;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.*;
+import java.util.*;
+
+public final class PatchMenu {
+    private PatchMenu() {}
+    private static final String LIB = "library", SET = "settings", NAV = "nav";
+    private static final String TRANSFER = "playlist_import_banner_mini_title";
+    private static final String HISTORY = "collections_play_history_header";
+    private static final String RECENT = "collections_recently_played_header";
+    private static final Map<String,String> library = new LinkedHashMap<>();
+    private static final Map<String,String> settings = new LinkedHashMap<>();
+    private static final Map<String,String> tabs = new LinkedHashMap<>();
+    private static final Set<View> bars = Collections.newSetFromMap(new WeakHashMap<>());
+    private static SharedPreferences prefs;
+    private static String locale;
+    private static boolean night;
+
+    // Each selected bytecode patch enables its own capability in the merged extension.
+    public static boolean hasCast() { return false; }
+    public static boolean hasInbox() { return false; }
+    public static boolean hasNotifications() { return false; }
+    public static boolean hasGlass() { return false; }
+    public static boolean hasVisualizer() { return false; }
+    public static boolean hasTheme() { return false; }
+    public static boolean hasHome() { return false; }
+    public static boolean hasKeyboard() { return false; }
+    public static boolean hasLibrary() { return false; }
+    public static boolean hasSettings() { return false; }
+    public static boolean hasTabs() { return false; }
+    public static String keysSettings() { return ""; }
+    public static String keysLibrary() { return ""; }
+
+    private static String tr(String en, String vi) { return "vi".equals(locale) ? vi : en; }
+    private static String title() { return tr("NQL Patches Options", "Tùy chỉnh bản vá"); }
+    private static int dp(Context c, int n) { return Math.round(c.getResources().getDisplayMetrics().density * n); }
+    private static int id(Context c, String type, String key) {
+        return c.getResources().getIdentifier(key, type, c.getPackageName());
+    }
+    private static String label(Context c, String key, String fallback) {
+        int res = id(c, "string", key);
+        return res == 0 ? fallback : c.getString(res);
+    }
+    private static void load(Context c, Map<String,String> map, String csv) {
+        for (String key : csv.split(",")) if (!key.isEmpty()) {
+            String value = label(c, key, null);
+            if (value != null && !value.isEmpty()) map.put(key, value);
+        }
+    }
+    private static void init(Context c) {
+        Configuration config = c.getResources().getConfiguration();
+        night = (config.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        android.util.TypedValue bg = new android.util.TypedValue();
+        if (c.getTheme().resolveAttribute(android.R.attr.colorBackground, bg, true)
+                && bg.type >= 28 && bg.type <= 31) night = Color.red(bg.data) < 128;
+        if (prefs == null) prefs = c.getSharedPreferences("nql_soundcloud", 0);
+        String language = config.getLocales().get(0).getLanguage();
+        if (language.equals(locale)) return;
+        locale = language;
+        library.clear();
+        settings.clear();
+        if (hasSettings()) load(c, settings, keysSettings());
+        if (hasLibrary()) {
+            load(c, library, keysLibrary());
+            load(c, library, TRANSFER + "," + HISTORY);
+            if (id(c,"id","library_header_albums")==0) load(c,library,RECENT);
+        }
+    }
+    private static boolean enabled(String key) {
+        return prefs != null && prefs.getBoolean(key, true);
+    }
+    private static Set<String> hidden(String group) {
+        return prefs == null ? Collections.emptySet() : prefs.getStringSet(group, Collections.emptySet());
+    }
+    public static boolean hideSubscription() { return hasSettings() && hidden(SET).contains("more_subscription"); }
+    public static boolean hideTransfer() { return hasLibrary() && hidden(LIB).contains(TRANSFER); }
+    public static boolean hideHistory() { return hasLibrary() && hidden(LIB).contains(HISTORY); }
+    public static boolean hideRecent() { return hasLibrary() && hidden(LIB).contains(RECENT); }
+
+    // The same ActionListItem composable is used in unrelated screens.
+    public static boolean hideRow(String text) {
+        if (text == null || prefs == null || (!hasSettings() && !hasLibrary())) return false;
+        boolean inSettings = settings.containsValue(text), inLibrary = library.containsValue(text);
+        if (!inSettings && !inLibrary) return false;
+        if (hidden(SET).isEmpty() && hidden(LIB).isEmpty()) return false;
+        for (StackTraceElement frame : Thread.currentThread().getStackTrace()) {
+            String owner = frame.getClassName();
+            if (inSettings && owner.startsWith("com.soundcloud.android.settings.main.SettingsScreenKt"))
+                return matches(settings, SET, text);
+            if (inLibrary && owner.startsWith("com.soundcloud.android.features.library.LibraryLinksKt"))
+                return matches(library, LIB, text);
+        }
+        return false;
+    }
+    private static boolean matches(Map<String,String> catalog, String group, String value) {
+        for (String key : hidden(group)) if (value.equals(catalog.get(key))) return true;
+        return false;
+    }
+
+    private static int background() {
+        return night && hasTheme() ? prefs.getInt("dark",0xff171717) : night ? 0xff171717 : Color.WHITE;
+    }
+    private static int ink() { return night ? Color.WHITE : 0xff161616; }
+    private static TextView row(Context c, String text) {
+        TextView v = new TextView(c);
+        v.setText(text);
+        v.setTextColor(ink());
+        v.setTextSize(16);
+        v.setGravity(Gravity.CENTER_VERTICAL);
+        v.setMinHeight(dp(c,56));
+        v.setPaddingRelative(dp(c,20),dp(c,10),dp(c,20),dp(c,10));
+        v.setBackgroundResource(android.R.drawable.list_selector_background);
+        return v;
+    }
+    public static View wrap(View original) {
+        if (original == null) return null;
+        Context c = original.getContext();
+        init(c);
+        LinearLayout group = new LinearLayout(c);
+        group.setOrientation(LinearLayout.VERTICAL);
+        group.setBackgroundColor(background());
+        TextView entry = row(c, title());
+        entry.setTypeface(Typeface.DEFAULT_BOLD);
+        entry.setCompoundDrawablesRelativeWithIntrinsicBounds(null,null,arrow(c,false),null);
+        entry.setOnClickListener(v -> c.startActivity(new Intent(c, OptionsActivity.class)
+                .putExtra("language",locale).putExtra("night",night)));
+        group.addView(entry, -1, -2);
+        View divider = new View(c);
+        divider.setBackgroundColor(night ? 0x22ffffff : 0x10000000);
+        group.addView(divider, -1, dp(c,6));
+        // Leave the collapsing app bar in its CoordinatorLayout. Only wrap its scrolling content.
+        if (original instanceof ViewGroup) {
+            ViewGroup parent = (ViewGroup)original;
+            for (int i=0;i<parent.getChildCount();i++) {
+                View content = parent.getChildAt(i);
+                if (!content.getClass().getName().endsWith(".ComposeView")) continue;
+                ViewGroup.LayoutParams params = content.getLayoutParams();
+                parent.removeViewAt(i);
+                group.addView(content,new LinearLayout.LayoutParams(-1,0,1));
+                parent.addView(group,i,params);
+                return original;
+            }
+        }
+        group.addView(original, new LinearLayout.LayoutParams(-1,0,1));
+        return group;
+    }
+    private static AlertDialog.Builder dialog(Context c, String heading) {
+        return new AlertDialog.Builder(c, night ? android.R.style.Theme_Material_Dialog_Alert
+                : android.R.style.Theme_Material_Light_Dialog_Alert).setTitle(heading);
+    }
+    private static AlertDialog show(AlertDialog.Builder builder) {
+        AlertDialog d = builder.show();
+        GradientDrawable card = new GradientDrawable();
+        card.setColor(background());
+        card.setCornerRadius(dp(d.getContext(),20));
+        d.getWindow().setBackgroundDrawable(card);
+        for (int i : new int[]{-1,-2,-3}) d.getButton(i).setTextColor(night ? 0xffff8547 : 0xffbf4000);
+        return d;
+    }
+    private static void restart(Context c) {
+        show(dialog(c,tr("Restart SoundCloud?", "Khởi động lại SoundCloud?"))
+                .setMessage(tr("Restart to apply your changes. Playback will stop.",
+                        "Khởi động lại để áp dụng thay đổi. Nhạc đang phát sẽ dừng."))
+                .setNegativeButton(tr("Later","Để sau"),null)
+                .setPositiveButton(tr("Restart","Khởi động lại"), (d,i) -> {
+                    Intent launch = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+                    if (launch != null && launch.getComponent() != null)
+                        c.startActivity(Intent.makeRestartActivityTask(launch.getComponent()));
+                }));
+    }
+    private static void toggle(LinearLayout list, String key, String text) {
+        Context c = list.getContext();
+        Switch s = new Switch(c);
+        s.setText(text);
+        s.setTextColor(ink());
+        s.setTextSize(16);
+        s.setPadding(dp(c,20),dp(c,14),dp(c,20),dp(c,14));
+        s.setSwitchPadding(dp(c,12));
+        s.setChecked(enabled(key));
+        s.setThumbTintList(new android.content.res.ColorStateList(
+            new int[][]{{android.R.attr.state_checked},{}},new int[]{0xffff5500,0xff999999}));
+        s.setOnCheckedChangeListener((button,on) -> {
+            prefs.edit().putBoolean(key,on).apply();
+            restart(c);
+        });
+        list.addView(s,-1,-2);
+    }
+    private static void picker(LinearLayout list, String key, String heading, Map<String,String> map) {
+        Context c = list.getContext();
+        TextView button = row(c, heading);
+        button.setOnClickListener(v -> {
+            ArrayList<String> keys = new ArrayList<>(map.keySet());
+            if (keys.isEmpty()) {
+                Toast.makeText(c,tr("Open the tab first","Hãy mở thẻ trước"),Toast.LENGTH_SHORT).show();
+                return;
+            }
+            String[] labels = new String[keys.size()];
+            boolean[] selected = new boolean[keys.size()];
+            Set<String> before = hidden(key);
+            for (int i=0; i<keys.size(); i++) {
+                labels[i] = map.get(keys.get(i));
+                selected[i] = before.contains(keys.get(i));
+            }
+            show(dialog(c,heading).setMultiChoiceItems(labels,selected,(d,i,on) -> selected[i]=on)
+                    .setNegativeButton(android.R.string.cancel,null)
+                    .setPositiveButton(tr("Save","Lưu"),(d,i) -> {
+                        Set<String> result = new HashSet<>(before);
+                        for (int j=0; j<keys.size(); j++) {
+                            if (selected[j]) result.add(keys.get(j)); else result.remove(keys.get(j));
+                        }
+                        if (result.equals(before)) return;
+                        prefs.edit().putStringSet(key,result).apply();
+                        restart(c);
+                    }));
+        });
+        list.addView(button,-1,-2);
+    }
+    private static Drawable arrow(Context c, boolean back) {
+        int size = dp(c,24);
+        Bitmap image = Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(image);
+        canvas.scale(size/24f,size/24f);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(ink());
+        paint.setStrokeWidth(2);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        if (back) {
+            canvas.drawLine(4,12,20,12,paint);
+            canvas.drawLine(4,12,11,5,paint);
+            canvas.drawLine(4,12,11,19,paint);
+        } else {
+            canvas.drawLine(10,6,16,12,paint);
+            canvas.drawLine(16,12,10,18,paint);
+        }
+        return new BitmapDrawable(c.getResources(),image);
+    }
+
+    public static final class OptionsActivity extends Activity {
+        @Override protected void onCreate(android.os.Bundle state) {
+            super.onCreate(state);
+            String language = getIntent().getStringExtra("language");
+            Context c = this;
+            if (language != null) {
+                Configuration config = new Configuration(getResources().getConfiguration());
+                config.setLocale(Locale.forLanguageTag(language));
+                c = new ContextThemeWrapper(this, android.R.style.Theme_Material_NoActionBar);
+                ((ContextThemeWrapper)c).applyOverrideConfiguration(config);
+            }
+            init(c);
+            night = getIntent().getBooleanExtra("night",true);
+            setTitle(title());
+            LinearLayout screen = new LinearLayout(c);
+            screen.setOrientation(LinearLayout.VERTICAL);
+            screen.setBackgroundColor(background());
+            screen.setFitsSystemWindows(true);
+            Toolbar toolbar = new Toolbar(c);
+            toolbar.setNavigationIcon(arrow(c,true));
+            toolbar.setNavigationContentDescription(tr("Back","Quay lại"));
+            toolbar.setNavigationOnClickListener(v -> finish());
+            toolbar.setTitle(title());
+            toolbar.setTitleTextColor(ink());
+            screen.addView(toolbar,-1,dp(c,56));
+            screen.addView(options(c),new LinearLayout.LayoutParams(-1,0,1));
+            setContentView(screen);
+        }
+    }
+
+    private static void editTitle(Context c, TextView row) {
+        EditText field = new EditText(c);
+        field.setSingleLine();
+        field.setTextColor(ink());
+        field.setHintTextColor(0xff888888);
+        field.setHint(label(c,"tab_home",tr("Home","Trang chủ")));
+        field.setText(prefs.getString("homeTitle",""));
+        field.selectAll();
+        AlertDialog editor = show(dialog(c,tr("Home title","Tiêu đề trang chủ"))
+                .setView(field)
+                .setNegativeButton(android.R.string.cancel,null)
+                .setNeutralButton(tr("Default","Mặc định"),(d,i) -> saveTitle(row,""))
+                .setPositiveButton(tr("Save","Lưu"),(d,i) -> saveTitle(row,field.getText().toString().trim())));
+        field.requestFocus();
+        editor.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+    }
+    private static void saveTitle(TextView row,String value) {
+        if (value.equals(prefs.getString("homeTitle",""))) return;
+        prefs.edit().putString("homeTitle",value).apply();
+        row.setText(titleLabel());
+        restart(row.getContext());
+    }
+    private static String titleLabel() {
+        String value = prefs.getString("homeTitle","");
+        return tr("Home title","Tiêu đề trang chủ") + "\n" +
+                (value.isEmpty() ? tr("Default","Mặc định") : value);
+    }
+    private static View options(Context c) {
+        LinearLayout list = new LinearLayout(c);
+        list.setOrientation(LinearLayout.VERTICAL);
+        if (hasTheme()) {
+            TextView theme = row(c,tr("Theme","Giao diện"));
+            theme.setOnClickListener(v -> palette(c));
+            list.addView(theme,-1,-2);
+        }
+        if (hasHome()) toggle(list,"home",tr("Show Home title","Hiện tiêu đề Trang chủ"));
+        if (hasHome()) {
+            TextView edit = row(c,titleLabel());
+            edit.setMaxLines(2);
+            edit.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            edit.setOnClickListener(v -> editTitle(c,edit));
+            list.addView(edit,-1,-2);
+        }
+        if (hasKeyboard()) toggle(list,"keyboard",tr("Disable automatic search keyboard","Tắt tự mở bàn phím tìm kiếm"));
+        if (hasGlass()) toggle(list,"glass",tr("Liquid Glass tab bar","Thanh điều hướng Liquid Glass"));
+        if (hasVisualizer()) toggle(list,"visualizer",tr("Miniplayer visualizer","Hiệu ứng âm thanh trình phát thu nhỏ"));
+        if (hasCast()) toggle(list,"cast",tr("Hide Cast controls","Ẩn điều khiển truyền phát"));
+        if (hasInbox()) toggle(list,"inbox",tr("Hide Inbox toolbar icon","Ẩn Hộp thư trên thanh công cụ"));
+        if (hasNotifications()) toggle(list,"notifications",tr("Hide Notifications icon","Ẩn biểu tượng thông báo"));
+        if (hasLibrary()) picker(list,LIB,tr("Hide library items","Ẩn mục trong Thư viện"),library);
+        if (hasSettings()) picker(list,SET,tr("Hide settings items","Ẩn mục trong Cài đặt"),settings);
+        if (hasTabs()) picker(list,NAV,tr("Hide navigation tabs","Ẩn thẻ điều hướng"),tabs);
+        if (list.getChildCount()==0) list.addView(row(c,tr("No configurable patches installed","Chưa cài bản vá có tùy chỉnh")));
+        ScrollView scroll = new ScrollView(c);
+        scroll.addView(list);
+        return scroll;
+    }
+
+    private static void palette(Context c) {
+        String key = "dark";
+        int saved = prefs.getInt(key,0);
+        int[] colors = {0,0xff000000,0xff161616,0xff102030,0xff241729};
+        String[] names = {tr("SoundCloud default","Mặc định SoundCloud"),"AMOLED",
+                tr("Graphite","Than chì"),tr("Blue","Xanh dương"),tr("Plum","Tím mận"),
+                tr("Custom","Tùy chỉnh")};
+        int selected = names.length-1;
+        for (int i=0;i<colors.length;i++) {
+            if (colors[i]==saved) selected=i;
+            if (i>0) names[i]+=String.format(Locale.ROOT,"   #%06X",colors[i]&0xffffff);
+        }
+        show(dialog(c,tr("Theme","Giao diện"))
+            .setSingleChoiceItems(names,selected,(d,i) -> {
+                d.dismiss();
+                if (i<colors.length) {
+                    if (saved!=colors[i]) saveColor(c,key,colors[i]);
+                    return;
+                }
+                EditText input = new EditText(c);
+                input.setSingleLine();
+                input.setHint("#RRGGBB");
+                input.setTextColor(ink());
+                input.setHintTextColor(0xff888888);
+                if (saved!=0) input.setText(String.format(Locale.ROOT,"#%06X",saved&0xffffff));
+                AlertDialog custom = show(dialog(c,names[i]).setView(input)
+                    .setNegativeButton(android.R.string.cancel,null).setPositiveButton(tr("Save","Lưu"),null));
+                custom.getButton(-1).setOnClickListener(v -> {
+                    String hex = input.getText().toString().trim();
+                    if (!hex.matches("#?[a-fA-F0-9]{6}")) { input.setError("#RRGGBB"); return; }
+                    int color = Color.parseColor(hex.startsWith("#") ? hex : "#"+hex);
+                    if (Color.luminance(color)>0.18f) {
+                        input.setError(tr("Choose a darker color","Chọn màu tối hơn"));
+                        return;
+                    }
+                    custom.dismiss();
+                    if (saved!=color) saveColor(c,key,color);
+                });
+            }).setNegativeButton(android.R.string.cancel,null));
+    }
+    private static void saveColor(Context c,String key,int value) {
+        SharedPreferences.Editor edit = prefs.edit();
+        if (value==0) edit.remove(key); else edit.putInt(key,value);
+        edit.apply();
+        restart(c);
+    }
+    public static long surface(long original) {
+        if (prefs==null || (original & 0xffffffffL)!=0) return original;
+        int argb = (int)(original>>>32);
+        if (Color.luminance(argb)>=0.4f) return original;
+        String key = "dark";
+        return ((long)prefs.getInt(key,argb))<<32;
+    }
+    static boolean active(String key) {
+        return prefs==null || enabled(key);
+    }
+    public static boolean glass(View view) {
+        init(view.getContext());
+        return enabled("glass");
+    }
+    public static void bar(View v) {
+        if (!bars.add(v)) return;
+        init(v.getContext());
+        v.post(() -> {
+            if (hasTabs()) {
+                scanTabs(v);
+                v.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob) -> scanTabs(view));
+            }
+            if (hasTheme() && night && prefs.contains("dark")) {
+                v.setBackgroundColor(background());
+                View root = v.getRootView();
+                tint(root);
+                Runnable refresh = () -> { if (v.isAttachedToWindow()) tint(root); };
+                ViewTreeObserver.OnGlobalLayoutListener listener = () -> {
+                    root.removeCallbacks(refresh);
+                    root.postDelayed(refresh,100);
+                };
+                root.getViewTreeObserver().addOnGlobalLayoutListener(listener);
+                v.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                    public void onViewAttachedToWindow(View view) {}
+                    public void onViewDetachedFromWindow(View view) {
+                        root.removeCallbacks(refresh);
+                        if (root.getViewTreeObserver().isAlive())
+                            root.getViewTreeObserver().removeOnGlobalLayoutListener(listener);
+                        view.removeOnAttachStateChangeListener(this);
+                    }
+                });
+            }
+        });
+    }
+    private static void tint(View v) {
+        if (v.getVisibility()!=View.VISIBLE || !(v instanceof ViewGroup)) return;
+        Drawable bg = v.getBackground();
+        if (bg instanceof ColorDrawable) {
+            int color = ((ColorDrawable)bg).getColor();
+            int r = Color.red(color);
+            if (color!=background() && Color.alpha(color)==255 && r==Color.green(color)
+                    && r==Color.blue(color) && (night ? r<=35 : r>=245)) v.setBackgroundColor(background());
+        }
+        ViewGroup group = (ViewGroup)v;
+        for (int i=0;i<group.getChildCount();i++) tint(group.getChildAt(i));
+    }
+    private static String resource(View v) {
+        try { return v.getResources().getResourceEntryName(v.getId()); }
+        catch (android.content.res.Resources.NotFoundException e) { return ""; }
+    }
+    private static String text(View v) {
+        if (v instanceof TextView && ((TextView)v).length()>0) return ((TextView)v).getText().toString();
+        if (v.getContentDescription()!=null) return v.getContentDescription().toString();
+        if (v instanceof ViewGroup) {
+            ViewGroup g=(ViewGroup)v;
+            for(int i=0;i<g.getChildCount();i++) {
+                String s=text(g.getChildAt(i));
+                if(!s.isEmpty()) return s;
+            }
+        }
+        return "";
+    }
+    private static void scanTabs(View bar) {
+        if (!(bar instanceof ViewGroup)) return;
+        // Prefer the backing Material menu so measurements exclude hidden entries.
+        try {
+            Object result = bar.getClass().getMethod("getMenu").invoke(bar);
+            if (result instanceof Menu && ((Menu)result).size() > 1) {
+                Menu items = (Menu) result;
+                Map<String,String> current = new LinkedHashMap<>();
+                List<MenuItem> remove = new ArrayList<>();
+                for (int i=1;i<items.size();i++) {
+                    MenuItem item = items.getItem(i);
+                    String key;
+                    try {
+                        key = bar.getResources().getResourceEntryName(item.getItemId());
+                    } catch (android.content.res.Resources.NotFoundException e) {
+                        key = item.getItemId()==0 ? String.valueOf(item.getTitle()) : "item_"+item.getItemId();
+                    }
+                    if (key.contains("home")) continue;
+                    CharSequence title = item.getTitle();
+                    if (title==null || title.length()==0) title = item.getContentDescription();
+                    if (title==null || title.length()==0) title = "+";
+                    if (key.isEmpty()) key = title.toString();
+                    if (current.containsKey(key)) key += "_"+title;
+                    current.put(key,title.toString());
+                    if (hidden(NAV).contains(key) && item.isVisible()) remove.add(item);
+                }
+                tabs.clear();
+                tabs.putAll(current);
+                for (MenuItem item : remove) item.setVisible(false);
+                return;
+            }
+        } catch (ReflectiveOperationException ignored) {
+            // Some builds rename the Menu accessor. Use the child views below.
+        }
+        View first=((ViewGroup)bar).getChildAt(0);
+        if (!(first instanceof ViewGroup)) return;
+        ViewGroup menu=(ViewGroup)first;
+        if (menu.getChildCount()<2) return;
+        for (int i=1;i<menu.getChildCount();i++) {
+            View child=menu.getChildAt(i);
+            String key=resource(child);
+            String name=text(child);
+            if (key.contains("home")) continue;
+            if (key.isEmpty()) key=child.getId()>0 ? "item_"+child.getId() : name;
+            if (key.isEmpty()) key="plus";
+            tabs.put(key,name.isEmpty() ? "+" : name);
+            if (hidden(NAV).contains(key) && child.getVisibility()!=View.GONE) child.setVisibility(View.GONE);
+        }
+    }
+    public static void legacy(View header) {
+        init(header.getContext());
+        header.getViewTreeObserver().addOnGlobalLayoutListener(() -> trim(header));
+    }
+    private static void trim(View v) {
+        String key=resource(v);
+        String link = key.equals("library_header_likes") ? "library_preview_liked_tracks"
+                : key.replace("library_header_", "library_preview_");
+        if (key.startsWith("library_header_") && (hidden(LIB).contains(link) || matches(library,LIB,text(v)))) {
+            if (v.getVisibility()!=View.GONE) v.setVisibility(View.GONE);
+        } else if (v instanceof ViewGroup) {
+            ViewGroup g=(ViewGroup)v;
+            for (int i=0;i<g.getChildCount();i++) trim(g.getChildAt(i));
+        }
+    }
+    public static void legacyTransfer(Object holder) { collapse(holder,TRANSFER); }
+    public static void legacyHistory(Object holder) { collapse(holder,HISTORY); }
+    private static void collapse(Object holder,String key) {
+        if (holder==null || !hidden(LIB).contains(key)) return;
+        for (java.lang.reflect.Field field:holder.getClass().getFields()) {
+            if (field.getType()!=View.class || java.lang.reflect.Modifier.isStatic(field.getModifiers())) continue;
+            try {
+                View item=(View)field.get(holder);
+                if (item==null) continue;
+                item.setVisibility(View.GONE);
+                ViewGroup.LayoutParams lp=item.getLayoutParams();
+                if (lp!=null) { lp.height=0; item.setLayoutParams(lp); }
+                return;
+            } catch (IllegalAccessException ignored) {}
+        }
+    }
+    public static void home(View root) {
+        Context c=root.getContext();
+        init(c);
+        if (!enabled("home")) return;
+        root.post(() -> {
+            View toolbar=root.findViewById(id(c,"id","toolbar_id"));
+            if (toolbar==null) toolbar=root.getRootView().findViewById(id(c,"id","toolbar_id"));
+            if (toolbar==null) return;
+            String saved=prefs.getString("homeTitle","");
+            String name=saved.isEmpty() ? label(c,"tab_home",tr("Home","Trang chủ")) : saved;
+            try {
+                // The host Toolbar owns the title text appearance, insets and ellipsizing.
+                toolbar.getClass().getMethod("setTitle",CharSequence.class).invoke(toolbar,name);
+            } catch (ReflectiveOperationException ignored) {
+                if (!(toolbar instanceof ViewGroup)) return;
+                TextView title=row(c,name);
+                title.setTextSize(20);
+                title.setTypeface(Typeface.DEFAULT_BOLD);
+                ((ViewGroup)toolbar).addView(title,-2,-2);
+            }
+        });
+    }
+    public static void focusSearch(View input) {
+        init(input.getContext());
+        if (!enabled("keyboard")) input.requestFocus();
+    }
+    public static void showKeyboard(View input) {
+        init(input.getContext());
+        if (enabled("keyboard")) return;
+        InputMethodManager ime=input.getContext().getSystemService(InputMethodManager.class);
+        if (ime!=null) ime.showSoftInput(input,InputMethodManager.SHOW_IMPLICIT);
+    }
+    public static void search(View root) {
+        init(root.getContext());
+        if (!enabled("keyboard")) return;
+        root.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
+            @Override public void onGlobalLayout() {
+                if (!root.isShown() || !prepare(root)) return;
+                root.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+            }
+        });
+    }
+    private static boolean prepare(View v) {
+        if (v instanceof EditText) {
+            EditText field=(EditText)v;
+            field.setShowSoftInputOnFocus(false);
+            InputMethodManager ime=field.getContext().getSystemService(InputMethodManager.class);
+            if (ime!=null && field.hasFocus()) ime.hideSoftInputFromWindow(field.getWindowToken(),0);
+            field.setOnTouchListener((view,event) -> {
+                if (event.getActionMasked()==MotionEvent.ACTION_DOWN) {
+                    field.setShowSoftInputOnFocus(true);
+                    field.setOnTouchListener(null);
+                }
+                return false;
+            });
+            return true;
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g=(ViewGroup)v;
+            for (int i=0;i<g.getChildCount();i++) if (prepare(g.getChildAt(i))) return true;
+        }
+        return false;
+    }
+}
