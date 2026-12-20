@@ -1,5 +1,6 @@
 package cv.nguoiquanli.nqlpatches.extension.soundcloud;
 
+        QueueExport.requestCarQueue();
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Looper;

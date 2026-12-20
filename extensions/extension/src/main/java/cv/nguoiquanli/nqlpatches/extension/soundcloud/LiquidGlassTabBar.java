@@ -1356,7 +1356,7 @@ public final class LiquidGlassTabBar {
 
         // ------------------------------------------------------------------ transition-aware styling
 
-        private long lastStyleMs, deferStyleUntil;
+        private long lastStyleMs, deferStyleUntil, lastSyncMs;
         private int lastSheetY = Integer.MIN_VALUE;
         private int lastDrawnIndex = -1;
         private final Runnable refreshGlass = this::resumeGlass;
@@ -1381,8 +1381,11 @@ public final class LiquidGlassTabBar {
                         bar.postDelayed(refreshGlass, 90);
                     }
                     lastSheetY = y;
+                    if (now < deferStyleUntil) return true;
                     if (isPlayerExpanded()) return true;
                 }
+                if (now - lastSyncMs < 64 || !bar.isShown()) return true;
+                lastSyncMs = now;
                 int previous = lastDrawnIndex;
                 syncTabState(false);
                 lastDrawnIndex = currentIndex;
@@ -1391,7 +1394,7 @@ public final class LiquidGlassTabBar {
                     bar.removeCallbacks(refreshGlass);
                     bar.postDelayed(refreshGlass, 130);
                 }
-                if (now < deferStyleUntil || now - lastStyleMs < 160) return true;
+                if (now < deferStyleUntil || now - lastStyleMs < 600) return true;
                 lastStyleMs = now;
                 locateAndStyleMiniPlayer();
             } catch (Throwable t) {

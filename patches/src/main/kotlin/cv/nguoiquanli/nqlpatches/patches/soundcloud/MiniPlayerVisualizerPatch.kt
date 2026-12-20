@@ -16,8 +16,6 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 
 private const val AUDIO_TRACK = "Landroid/media/AudioTrack;"
-private const val MEDIA_SESSION = "Landroid/media/session/MediaSession;"
-private const val NOTIF_BUILDER = "Landroid/app/Notification\$Builder;"
 private const val AUDIO_TAP = "Lcv/nguoiquanli/nqlpatches/extension/soundcloud/AudioTrackTap;"
 private const val ANALYZER = "Lcv/nguoiquanli/nqlpatches/extension/soundcloud/RealtimeAudioAnalyzer;"
 private const val PALETTE_TRACKER = "Lcv/nguoiquanli/nqlpatches/extension/soundcloud/CoverPaletteTracker;"
@@ -63,25 +61,6 @@ val miniPlayerVisualizerPatch = bytecodePatch(
             "release()V" to ImmutableMethodReference(AUDIO_TAP, "release", listOf(AUDIO_TRACK), "V"),
         )
 
-        val setMetadataTarget = ImmutableMethodReference(
-            PALETTE_TRACKER,
-            "onSetMediaMetadata",
-            listOf(MEDIA_SESSION, "Landroid/media/MediaMetadata;"),
-            "V",
-        )
-        val setLargeIconBmpTarget = ImmutableMethodReference(
-            PALETTE_TRACKER,
-            "onSetLargeIcon",
-            listOf(NOTIF_BUILDER, "Landroid/graphics/Bitmap;"),
-            NOTIF_BUILDER,
-        )
-        val setLargeIconIconTarget = ImmutableMethodReference(
-            PALETTE_TRACKER,
-            "onSetLargeIconIcon",
-            listOf(NOTIF_BUILDER, "Landroid/graphics/drawable/Icon;"),
-            NOTIF_BUILDER,
-        )
-
         var hookedAudioCalls = 0
         var hookedTabBar = 0
 
@@ -101,7 +80,7 @@ val miniPlayerVisualizerPatch = bytecodePatch(
                         return@any false
                     }
                     val owner = ((insn as? ReferenceInstruction)?.reference as? MethodReference)?.definingClass
-                    owner == AUDIO_TRACK || owner == MEDIA_SESSION || owner == NOTIF_BUILDER
+                    owner == AUDIO_TRACK
                 } == true
             }
 
@@ -135,12 +114,6 @@ val miniPlayerVisualizerPatch = bytecodePatch(
 
                         val staticTarget = when (ref.definingClass) {
                             AUDIO_TRACK -> trackTargets[sig]
-                            MEDIA_SESSION -> if (sig == "setMetadata(Landroid/media/MediaMetadata;)V") setMetadataTarget else null
-                            NOTIF_BUILDER -> when (sig) {
-                                "setLargeIcon(Landroid/graphics/Bitmap;)$NOTIF_BUILDER" -> setLargeIconBmpTarget
-                                "setLargeIcon(Landroid/graphics/drawable/Icon;)$NOTIF_BUILDER" -> setLargeIconIconTarget
-                                else -> null
-                            }
                             else -> null
                         } ?: continue
 

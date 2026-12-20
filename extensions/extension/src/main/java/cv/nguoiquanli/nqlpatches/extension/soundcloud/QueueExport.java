@@ -41,6 +41,14 @@ public final class QueueExport {
     private int current = -1;
     private volatile long generation;
     private volatile boolean closed;
+    private final Runnable flush = this::publish;
+    private boolean pending;
+
+    private void schedulePublish() {
+        if (pending || closed) return;
+        pending = true;
+        MAIN.postDelayed(flush, 160);
+    }
 
     private static final class Occurrence {
         final Object entry;
@@ -55,6 +63,18 @@ public final class QueueExport {
         metadata = metadata(provider);
     }
 
+    // Do not subscribe to or publish the phone queue until a car client asks for Home.
+    private static volatile boolean requested;
+    private boolean subscribed;
+
+    static void requestCarQueue() {
+        MAIN.post(() -> {
+            requested = true;
+            for (Map.Entry<Object, QueueExport> entry : new ArrayList<>(SERVICES.entrySet()))
+                entry.getValue().subscribeQueue(entry.getKey());
+        });
+    }
+
     /** Runs after MediaService has created its session and injected PlayQueueUpdates. */
     public static void attach(Object service, Object compat) {
         try {
@@ -64,6 +84,18 @@ public final class QueueExport {
             QueueExport export = new QueueExport(service, session);
             SERVICES.put(service, export);
             SESSIONS.put(session, export);
+            if (requested) export.subscribeQueue(service);
+        } catch (Exception failure) {
+            Log.w(TAG, "Queue export unavailable", failure);
+            detach(service);
+        }
+    }
+
+    private void subscribeQueue(Object service) {
+        if (closed || subscribed) return;
+        subscribed = true;
+        QueueExport export = this;
+        try {
             Object updates = updates(service);
             Object observable = updates.getClass().getMethod("getPlayQueueObservable").invoke(updates);
             export.subscriptions.add(subscribe(observable,
@@ -79,6 +111,7 @@ public final class QueueExport {
         QueueExport export = SERVICES.remove(service);
         if (export == null) return;
         export.closed = true;
+        MAIN.removeCallbacks(export.flush);
         export.generation++;
         SESSIONS.remove(export.session);
         dispose(export.subscriptions);
@@ -87,14 +120,18 @@ public final class QueueExport {
         export.occurrences.clear();
         export.window.clear();
         export.descriptions.clear();
-        export.session.setQueue(null);
+        MAIN.removeCallbacks(export.stateTask);
+        if (export.subscribed) export.session.setQueue(null);
+        if (SERVICES.isEmpty()) requested = false;
     }
 
     /** Called after the app publishes playback state so its actions/timing/error fields survive. */
     public static void stateChanged(Object compat) {
+        if (!requested) return;
         try {
             QueueExport export = SESSIONS.get(frameworkSession(compat, 0));
-            if (export != null && !export.closed) export.publishState();
+            if (export != null && !export.closed && !export.pending)
+                export.scheduleState();
         } catch (Exception failure) {
             Log.w(TAG, "Queue state update unavailable", failure);
         }
@@ -126,17 +163,35 @@ public final class QueueExport {
             Object position = queue.getClass().getMethod("getCurrentPosition").invoke(queue);
             if (!(entries instanceof List) || !(position instanceof Number))
                 throw new IllegalStateException("Player queue model changed");
-            List<Occurrence> previous = new ArrayList<>(occurrences);
+            int nextPosition = ((Number) position).intValue();
+            List<?> incoming = (List<?>) entries;
+            if (nextPosition == current && incoming.size() == occurrences.size()) {
+                int i = 0;
+                for (Object entry : incoming) {
+                    if (occurrences.get(i).entry != entry) break;
+                    i++;
+                }
+                if (i == incoming.size()) return;
+            }
+            Map<Object, java.util.ArrayDeque<Occurrence>> byEntry = new IdentityHashMap<>();
+            Map<Object, java.util.ArrayDeque<Occurrence>> byItem = new IdentityHashMap<>();
+            for (Occurrence old : occurrences) {
+                byEntry.computeIfAbsent(old.entry, key -> new java.util.ArrayDeque<>()).add(old);
+                byItem.computeIfAbsent(old.item, key -> new java.util.ArrayDeque<>()).add(old);
+            }
+            java.util.Set<Long> used = new java.util.HashSet<>();
             List<Occurrence> updated = new ArrayList<>();
             for (Object entry : (List<?>) entries) {
                 Object item = entry.getClass().getMethod("getPlayQueueItem").invoke(entry);
                 Occurrence match = null;
-                for (Occurrence old : previous) if (old.entry == entry) { match = old; break; }
-                if (match == null) {
-                    // withNewPosition/shuffle may recreate context wrappers while retaining items.
-                    for (Occurrence old : previous) if (old.item == item) { match = old; break; }
+                for (java.util.ArrayDeque<Occurrence> pool : java.util.Arrays.asList(byEntry.get(entry), byItem.get(item))) {
+                    if (pool == null) continue;
+                    while (!pool.isEmpty() && match == null) {
+                        Occurrence candidate = pool.remove();
+                        if (used.add(candidate.id)) match = candidate;
+                    }
+                    if (match != null) break;
                 }
-                if (match != null) previous.remove(match);
                 updated.add(new Occurrence(entry, item, match == null ? nextId++ : match.id));
             }
             occurrences = updated;
@@ -148,8 +203,8 @@ public final class QueueExport {
             }
             generation++;
             dispose(metadataSubscriptions);
-            descriptions.keySet().removeIf(id -> updated.stream().noneMatch(o -> o.id == id));
-            publish();
+            descriptions.keySet().retainAll(used);
+            schedulePublish();
             if (current < 0 || current >= occurrences.size()) return;
             long request = generation;
             for (Occurrence occurrence : window) {
@@ -171,7 +226,7 @@ public final class QueueExport {
                     if (closed || generation != request) return;
                     MediaDescription description = description(value);
                     if (description != null) descriptions.put(occurrence.id, description);
-                    publish();
+                    schedulePublish();
                 }),
                 failure -> MAIN.post(() -> {
                     if (!closed && generation == request) Log.w(TAG, "Queued metadata unavailable");
@@ -186,6 +241,7 @@ public final class QueueExport {
     }
 
     private void publish() {
+        pending = false;
         if (closed) return;
         List<MediaSession.QueueItem> published = new ArrayList<>();
         if (current >= 0 && current < occurrences.size()) {
@@ -198,12 +254,20 @@ public final class QueueExport {
         publishState();
     }
 
+    private final Runnable stateTask = this::publishState;
+    private void scheduleState() {
+        MAIN.removeCallbacks(stateTask);
+        MAIN.postDelayed(stateTask, 100);
+    }
+
     private void publishState() {
+        if (closed || pending) return;
         PlaybackState state = session.getController().getPlaybackState();
         if (state == null) return;
         long active = current >= 0 && current < occurrences.size() ? occurrences.get(current).id : -1;
         long actions = state.getActions() & ~PlaybackState.ACTION_SKIP_TO_QUEUE_ITEM;
         if (!descriptions.isEmpty()) actions |= PlaybackState.ACTION_SKIP_TO_QUEUE_ITEM;
+        if (state.getActiveQueueItemId() == active && actions == state.getActions()) return;
         session.setPlaybackState(new PlaybackState.Builder(state).setActiveQueueItemId(active).setActions(actions).build());
     }
 
@@ -216,7 +280,7 @@ public final class QueueExport {
         window.clear();
         descriptions.clear();
         current = -1;
-        publish();
+        schedulePublish();
     }
 
     private interface Receive { void accept(Object value); }

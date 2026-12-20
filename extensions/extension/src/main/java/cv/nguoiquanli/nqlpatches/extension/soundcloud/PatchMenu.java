@@ -399,14 +399,14 @@ public final class PatchMenu {
                 scanTabs(v);
                 v.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob) -> scanTabs(view));
             }
-            if (hasTheme() && night && prefs.contains("dark")) {
-                v.setBackgroundColor(background());
+            if (hasTheme()) {
+                if (night && prefs.contains("dark")) v.setBackgroundColor(background());
                 View root = v.getRootView();
                 tint(root);
                 Runnable refresh = () -> { if (v.isAttachedToWindow()) tint(root); };
                 ViewTreeObserver.OnGlobalLayoutListener listener = () -> {
                     root.removeCallbacks(refresh);
-                    root.postDelayed(refresh,100);
+                    root.postDelayed(refresh,180);
                 };
                 root.getViewTreeObserver().addOnGlobalLayoutListener(listener);
                 v.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
@@ -421,17 +421,45 @@ public final class PatchMenu {
             }
         });
     }
-    private static void tint(View v) {
-        if (v.getVisibility()!=View.VISIBLE || !(v instanceof ViewGroup)) return;
-        Drawable bg = v.getBackground();
-        if (bg instanceof ColorDrawable) {
-            int color = ((ColorDrawable)bg).getColor();
-            int r = Color.red(color);
-            if (color!=background() && Color.alpha(color)==255 && r==Color.green(color)
-                    && r==Color.blue(color) && (night ? r<=35 : r>=245)) v.setBackgroundColor(background());
+    private static final Map<TextView, Float> titleSizes = new WeakHashMap<>();
+    private static String homeCaption;
+    private static void tint(View root) {
+        style(root, false, night && prefs.contains("dark") ? background() : 0);
+    }
+    private static void style(View v, boolean inToolbar, int color) {
+        if (v.getVisibility()!=View.VISIBLE) return;
+        String key = v.getId() > 0 ? resource(v) : "";
+        boolean toolbar = key.contains("toolbar") || key.contains("app_bar")
+                || v instanceof Toolbar || v.getClass().getSimpleName().endsWith("Toolbar");
+        boolean header = key.endsWith("_header") || key.equals("header") || key.contains("screen_title");
+        if (v instanceof TextView && !(v instanceof EditText) && !(v instanceof Button)) {
+            TextView title = (TextView)v;
+            if (header || (inToolbar && !key.contains("subtitle") && !title.isClickable())
+                    || key.endsWith("_toolbar_title") || key.equals("page_title")) {
+                float unit = v.getResources().getDisplayMetrics().scaledDensity;
+                float base = titleSizes.computeIfAbsent(title, t -> t.getTextSize());
+                boolean home = homeCaption != null && homeCaption.contentEquals(title.getText());
+                float size = base + unit * (home ? 3 : 1.5f);
+                if (Math.abs(title.getTextSize()-size) > .5f)
+                    title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size);
+            }
         }
-        ViewGroup group = (ViewGroup)v;
-        for (int i=0;i<group.getChildCount();i++) tint(group.getChildAt(i));
+        if (color != 0 && (v instanceof ViewGroup || header || key.contains("comment"))) {
+            Drawable bg = v.getBackground();
+            if (bg instanceof ColorDrawable) {
+                int old = ((ColorDrawable)bg).getColor();
+                int hi = Math.max(Color.red(old), Math.max(Color.green(old), Color.blue(old)));
+                int lo = Math.min(Color.red(old), Math.min(Color.green(old), Color.blue(old)));
+                if (old != color && Color.alpha(old)==255 && hi <= 64 && hi-lo <= 10)
+                    v.setBackgroundColor(color);
+            } else if (bg == null && (toolbar || key.equals("comments_container"))) {
+                v.setBackgroundColor(color);
+            }
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup)v;
+            for (int i=0;i<group.getChildCount();i++) style(group.getChildAt(i), toolbar || inToolbar, color);
+        }
     }
     private static String resource(View v) {
         try { return v.getResources().getResourceEntryName(v.getId()); }
@@ -539,6 +567,9 @@ public final class PatchMenu {
             if (toolbar==null) return;
             String saved=prefs.getString("homeTitle","");
             String name=saved.isEmpty() ? label(c,"tab_home",tr("Home","Trang chủ")) : saved;
+            homeCaption = name;
+            View titleBar = toolbar;
+            titleBar.post(() -> tint(titleBar));
             try {
                 // The host Toolbar owns the title text appearance, insets and ellipsizing.
                 toolbar.getClass().getMethod("setTitle",CharSequence.class).invoke(toolbar,name);

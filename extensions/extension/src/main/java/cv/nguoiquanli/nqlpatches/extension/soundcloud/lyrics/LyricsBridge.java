@@ -52,9 +52,6 @@ public final class LyricsBridge {
     }
 
     public static void onPlatformSetMetadata(MediaSession session, MediaMetadata metadata) {
-        if (session != null) {
-            session.setMetadata(metadata);
-        }
         if (metadata != null) {
             String title = metadata.getString(MediaMetadata.METADATA_KEY_TITLE);
             if (title == null || title.trim().isEmpty()) {
@@ -77,9 +74,6 @@ public final class LyricsBridge {
     }
 
     public static void onPlatformSetPlaybackState(MediaSession session, PlaybackState state) {
-        if (session != null) {
-            session.setPlaybackState(state);
-        }
         if (state != null) {
             isPlaying = state.getState() == PlaybackState.STATE_PLAYING;
             long pos = state.getPosition();

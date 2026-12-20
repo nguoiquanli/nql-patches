@@ -620,7 +620,7 @@ private fun app.morphe.patcher.patch.BytecodePatchContext.interceptPlatformMedia
                     )
                     else -> null
                 }
-                if (replacement != null) method.replaceInstruction(i, replacement)
+                if (replacement != null) method.addInstruction(i + 1, replacement)
             }
         }
     }

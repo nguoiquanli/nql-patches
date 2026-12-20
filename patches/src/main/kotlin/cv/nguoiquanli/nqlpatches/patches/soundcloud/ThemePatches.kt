@@ -110,7 +110,9 @@ val soundCloudThemePatch = bytecodePatch(
     execute {
         val surfaces = methodsOf("ui/components/compose/Colors").filter { m ->
             m.returnType == "J" && m.instructions.any {
-                ((it as? ReferenceInstruction)?.reference as? FieldReference)?.name in setOf("dark_surface", "dark_mode_surface")
+                val field = ((it as? ReferenceInstruction)?.reference as? FieldReference)?.name.orEmpty()
+                field.matches(Regex("dark_(mode_)?(surface|background|toolbar|header|sheet)(_[a-z0-9]+)*")) &&
+                    !field.contains(Regex("text|icon|stroke|disabled|accent|inverse|overlay"))
             }
         }
         require(surfaces.isNotEmpty()) { "Cannot identify SoundCloud surface palette" }

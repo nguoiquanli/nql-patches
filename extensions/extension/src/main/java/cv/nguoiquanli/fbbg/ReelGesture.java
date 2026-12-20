@@ -18,7 +18,7 @@ final class ReelGesture {
   private float startX, startY;
   private float startTop;
   private volatile boolean vertical;
-  private boolean feedViewer;
+  private boolean feedViewer, feedTap;
   private final Runnable checkPage = this::releaseIfMoved;
   private boolean deferredAutoplay;
   private volatile boolean touching;
@@ -78,6 +78,16 @@ final class ReelGesture {
     View child = page == null ? null : page.get();
     if (list == null || child == null || !child.isShown() || child.getParent() != list)
       return false;
+    // A feed action sheet can transiently move the page without a swipe.
+    if (feedTap && !vertical && !touching && !"BY_USER_SWIPE".equals(reason)
+        && target == playback.player && id.equals(playback.identity(target))
+        && centered(list, child)) {
+      deferredAutoplay = true;
+      deferredReason = nativeReason;
+      list.removeCallbacks(checkPage);
+      list.postOnAnimation(checkPage);
+      return true;
+    }
     if ((!vertical && Math.abs(child.getY() - startTop) < 2)
         || !centered(list, child) || !id.equals(playback.identity(target))) return false;
     deferredAutoplay = true;
@@ -150,6 +160,7 @@ final class ReelGesture {
             list == null ? null : ReelNext.pageIn(playback.candidates.get(playback.player), list);
         if (child == null || !child.isShown()) return;
         feedViewer = !playback.next.nativeReelGesture();
+        feedTap = playback.next.fullFeedViewer(playback.player);
         startX = e.getX();
         startY = e.getY();
         startTop = child.getY();
@@ -172,6 +183,11 @@ final class ReelGesture {
         if ((vertical || deferredAutoplay) && target != null) {
           settleDeadline = android.os.SystemClock.elapsedRealtime() + 1500;
           playback.main.postDelayed(settled, 160);
+        } else if (target != null && feedTap && e.getActionMasked() == MotionEvent.ACTION_UP
+            && Math.hypot(e.getX() - startX, e.getY() - startY)
+                <= ViewConfiguration.get(playback.context).getScaledTouchSlop()) {
+          settleDeadline = android.os.SystemClock.elapsedRealtime() + 420;
+          playback.main.postDelayed(settled, 430);
         } else clear();
         break;
       case MotionEvent.ACTION_POINTER_DOWN:
@@ -188,6 +204,7 @@ final class ReelGesture {
     settleDeadline = 0;
     visibilityPause = false;
     otherPause = false;
+    feedTap = false;
     vertical = false;
     touching = false;
     deferredAutoplay = false;
