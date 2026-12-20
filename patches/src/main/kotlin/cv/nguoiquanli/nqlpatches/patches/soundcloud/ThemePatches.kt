@@ -8,6 +8,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.*
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -79,10 +80,27 @@ val soundCloudMenuPatch = bytecodePatch(
     category(INTERFACE)
     dependsOn(soundCloudExtension, soundCloudOptionsPage)
     execute {
-        methodsOf("SoundCloudApplication").single { it.name == "onCreate" && it.parameterTypes.isEmpty() }
-            .beforeReturn(Opcode.RETURN_VOID) {
-                "invoke-static/range {p0 .. p0}, $OPTIONS->startup(Landroid/app/Application;)V"
+        // R8 reuses p0 for Composer.Companion near the return. The receiver of
+        // super.onCreate() is still an Application immediately after the call.
+        val startup = methodsOf("SoundCloudApplication").single {
+            it.name == "onCreate" && it.parameterTypes.isEmpty() && it.returnType == "V"
+        }
+        val (superIndex, receiver) = startup.instructions.toList().mapIndexedNotNull { index, ins ->
+            if (ins.opcode != Opcode.INVOKE_SUPER && ins.opcode != Opcode.INVOKE_SUPER_RANGE)
+                return@mapIndexedNotNull null
+            val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
+                ?: return@mapIndexedNotNull null
+            if (ref.name != "onCreate" || ref.parameterTypes.isNotEmpty() || ref.returnType != "V")
+                return@mapIndexedNotNull null
+            val register = when (ins) {
+                is FiveRegisterInstruction -> ins.registerC
+                is RegisterRangeInstruction -> ins.startRegister
+                else -> return@mapIndexedNotNull null
             }
+            index to register
+        }.singleOrNull() ?: error("Cannot safely identify SoundCloud Application.super.onCreate()")
+        startup.addInstructions(superIndex + 1,
+            "invoke-static/range {v$receiver .. v$receiver}, $OPTIONS->startup(Landroid/app/Application;)V")
         // Only the secondary artwork layer. Keep the actual artwork, pager and actions.
         runCatching { methodsOf("features/feed/ui/components/following/FeedArtworkBackgroundKt") }
             .getOrNull()?.filter { m ->
