@@ -383,6 +383,50 @@ public final class PatchMenu {
     }
     public static boolean lightFeed() { return active("lightFeed"); }
 
+    // A single slide can look up the same toolbar and player views ten times per frame.
+    // Keep only attached views from this activity, for the duration of a short burst.
+    private static final android.util.SparseArray<java.lang.ref.WeakReference<View>> slideViews =
+            new android.util.SparseArray<>();
+    private static java.lang.ref.WeakReference<Activity> slideOwner = new java.lang.ref.WeakReference<>(null);
+    private static long slideCacheUntil;
+
+    public static View slideView(Activity activity, int id) {
+        if (!active("lightSlide")) return activity.findViewById(id);
+        long now = android.os.SystemClock.uptimeMillis();
+        if (slideOwner.get() != activity || now >= slideCacheUntil) {
+            slideOwner = new java.lang.ref.WeakReference<>(activity);
+            slideViews.clear();
+            slideCacheUntil = now + 450;
+        }
+        java.lang.ref.WeakReference<View> ref = slideViews.get(id);
+        View v = ref == null ? null : ref.get();
+        if (v != null && v.isAttachedToWindow() && v.getId() == id) return v;
+        v = activity.findViewById(id);
+        if (v != null) slideViews.put(id, new java.lang.ref.WeakReference<>(v));
+        return v;
+    }
+
+    private static java.lang.ref.WeakReference<Object> zeroOwner = new java.lang.ref.WeakReference<>(null);
+    private static long lastZero;
+    public static boolean repeatCollapsed(Object owner, float expansion) {
+        if (expansion != 0f || !active("lightSlide")) {
+            lastZero = 0;
+            return false;
+        }
+        long now = android.os.SystemClock.uptimeMillis();
+        boolean same = zeroOwner.get() == owner;
+        if (!same) zeroOwner = new java.lang.ref.WeakReference<>(owner);
+        boolean repeat = same && lastZero != 0 && now - lastZero < 80;
+        lastZero = now;
+        return repeat;
+    }
+
+    @SuppressWarnings("deprecation")
+    public static void slideStatus(Window window, int color) {
+        if (!active("lightSlide") || window.getStatusBarColor() != color)
+            window.setStatusBarColor(color);
+    }
+
     // The slider modifies the existing LayoutParams in place. Compare the last
     // submitted dimensions, not v.getLayoutParams() with itself.
     private static final Map<View, int[]> sizes = new WeakHashMap<>();

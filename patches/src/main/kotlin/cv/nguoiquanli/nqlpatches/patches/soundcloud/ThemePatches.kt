@@ -14,6 +14,7 @@ import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
@@ -113,20 +114,65 @@ val soundCloudMenuPatch = bytecodePatch(
                             ?.definingClass?.endsWith("/SingletonAsyncImageKt;") == true
                     }
             }?.forEach { it.guard("invoke-static {}, $OPTIONS->lightFeed()Z") }
+        // Remove just the recipient strip at the two sheet call sites, before composition.
+        for (screen in listOf("track/TrackBottomSheetFragment", "playlist/PlaylistBottomSheetDialogFragment")) {
+            val sheet = runCatching { methodsOf("features/bottomsheet/$screen") }.getOrNull() ?: continue
+            for (method in sheet) {
+                if (method.implementation == null) continue
+                method.instructions.toList().forEachIndexed { index, ins ->
+                    val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
+                    if ((ins.opcode == Opcode.INVOKE_STATIC_RANGE || ins.opcode == Opcode.INVOKE_STATIC)
+                        && ref?.definingClass == "${APP_ROOT}ui/components/compose/social/SendToBarKt;"
+                        && ref.returnType == "V" && ref.parameterTypes.firstOrNull()?.toString() == "Ljava/util/List;"
+                        && ref.parameterTypes.any { it.toString().endsWith("/Composer;") })
+                        method.replaceInstruction(index, "nop")
+                }
+            }
+        }
         for (owner in listOf("SlidingPlayerController\$1", "MiniPlayerLargeScreenSlider")) {
             val slider = runCatching { methodsOf("playback/ui/$owner") }.getOrNull() ?: continue
             for (method in slider) {
-                if (method.implementation == null || method.returnType != "V") continue
-                if (owner.startsWith("Sliding") && method.parameterTypes.map { it.toString() }
-                    != listOf(VIEW_TYPE, "F")) continue
-                method.instructions.toList().forEachIndexed { index, ins ->
+                if (method.implementation == null) continue
+                val callback = owner.startsWith("Sliding")
+                if (callback && (method.returnType != "V" ||
+                        method.parameterTypes.map { it.toString() } != listOf(VIEW_TYPE, "F"))) continue
+                val code = method.instructions.toList()
+                code.forEachIndexed { index, ins ->
+                    if (ins.opcode != Opcode.INVOKE_VIRTUAL || ins !is FiveRegisterInstruction ||
+                        ins.registerCount != 2) return@forEachIndexed
                     val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
-                    if (ins.opcode == Opcode.INVOKE_VIRTUAL && ins is FiveRegisterInstruction &&
-                        ref?.definingClass == VIEW_TYPE && ref.name == "setLayoutParams" && ins.registerCount == 2) {
-                        method.replaceInstruction(index, "invoke-static {v${ins.registerC}, v${ins.registerD}}, " +
-                            "$OPTIONS->slideLayout(Landroid/view/View;Landroid/view/ViewGroup\$LayoutParams;)V")
+                        ?: return@forEachIndexed
+                    val target = when {
+                        ref.definingClass == VIEW_TYPE && ref.name == "setLayoutParams" ->
+                            "slideLayout(Landroid/view/View;Landroid/view/ViewGroup\$LayoutParams;)V"
+                        ref.definingClass.endsWith("/AppCompatActivity;") && ref.name == "findViewById"
+                            && ref.returnType == VIEW_TYPE -> "slideView(Landroid/app/Activity;I)Landroid/view/View;"
+                        ref.definingClass == "Landroid/view/Window;" && ref.name == "setStatusBarColor" ->
+                            "slideStatus(Landroid/view/Window;I)V"
+                        else -> return@forEachIndexed
                     }
+                    method.replaceInstruction(index, "invoke-static {v${ins.registerC}, v${ins.registerD}}, $OPTIONS->$target")
                 }
+                if (!callback) continue
+                // Negative sheet offsets still drive geometry above this point. Only the
+                // downstream expansion listeners receive the same clamped zero every frame.
+                val clamp = code.indices.singleOrNull { i ->
+                    val ref = (code[i] as? ReferenceInstruction)?.reference as? MethodReference
+                    ref?.definingClass == "Ljava/lang/Math;" && ref.name == "max" && ref.returnType == "F"
+                        && code.getOrNull(i+1)?.opcode == Opcode.MOVE_RESULT
+                        && code.getOrNull(i+2)?.opcode == Opcode.IGET_OBJECT
+                } ?: continue
+                val value = (code[clamp+1] as OneRegisterInstruction).registerA
+                val field = code[clamp+2] as TwoRegisterInstruction
+                val scratch = field.registerA
+                val controller = field.registerB
+                if (value > 15 || scratch == controller || scratch == value || controller == value) continue
+                method.addInstructionsWithLabels(clamp+2, """
+                    invoke-static {v$controller, v$value}, $OPTIONS->repeatCollapsed(Ljava/lang/Object;F)Z
+                    move-result v$scratch
+                    if-eqz v$scratch, :dispatchSlide
+                    return-void
+                """.trimIndent(), ExternalLabel("dispatchSlide", method.getInstruction(clamp+2)))
             }
         }
         methodsOf("settings/main/SettingsFragment").single {
