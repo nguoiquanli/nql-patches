@@ -1408,10 +1408,10 @@
       "options": []
     },
     {
-      "name": "Spoof Tuya Smart signature",
+      "name": "Spoof signature",
       "description": "Makes Tuya Smart see its original signing certificate after the patched APK is resigned.",
       "default": true,
-      "category": "Feature",
+      "category": "Features",
       "compatiblePackages": [
         {
           "packageName": "com.tuya.smart",

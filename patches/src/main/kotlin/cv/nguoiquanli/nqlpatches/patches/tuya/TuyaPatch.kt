@@ -86,12 +86,12 @@ val deviceInspectorPatch = patch(
 /** Uses the existing PackageInfo creator, cache and IPackageManager proxy runtime for Tuya Smart only. */
 @Suppress("unused")
 val spoofTuyaSignaturePatch = patch(
-    name = "Spoof Tuya Smart signature",
+    name = "Spoof signature",
     description = "Makes Tuya Smart see its original signing certificate after the patched APK is resigned.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_TUYA_SMART)
-    category("Feature")
+    category("Features")
     extendWith("extensions/extension.mpe")
 
     execute {
@@ -121,7 +121,7 @@ val spoofTuyaSignaturePatch = patch(
             }
         }
         if (hooked == 0) {
-            throw PatchException("Spoof Tuya Smart signature: no Application.attachBaseContext(Context) method was found")
+            throw PatchException("Spoof signature: no Application.attachBaseContext(Context) method was found")
         }
     }
 }

@@ -76,7 +76,7 @@
 | **Hide app creation** | Hides recommended app templates, My apps and Create app in Smart, and app creation cards on Home. |
 | **Liquid Glass cards** | Draws the cards on the Home tab as glass in the app's own colors, and gives the weather card a glass edge over its weather background. |
 | **Liquid Glass navigation bar** | Draws the navigation bar as a floating, translucent capsule with a sliding selection pill, in the app's own colors. Slide a finger along it to switch tabs. |
-| **Spoof Tuya Smart signature** | Makes Tuya Smart see its original signing certificate after the patched APK is resigned. |
+| **Spoof signature** | Makes Tuya Smart see its original signing certificate after the patched APK is resigned. |
 | **Swipe between tabs** | Swipe sideways to go to the next or previous tab of the navigation bar. Where Scene shows Automation and Tap-to-Run as tabs, it switches between them first. |
 | **Themed icon** | Adds the themed app icon of Android 13 and later, which follows the wallpaper colors. |
 

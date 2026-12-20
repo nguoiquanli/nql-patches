@@ -17,7 +17,7 @@ def test_catalog():
     tuya = {p["name"]: p for p in patches if any(
         app["packageName"] == "com.tuya.smart" for app in p["compatiblePackages"] or []
     )}
-    assert {"Device Inspector", "Hide ads", "Disable Tuya analytics", "Spoof Tuya Smart signature"} <= tuya.keys()
+    assert {"Device Inspector", "Hide ads", "Disable Tuya analytics", "Spoof signature"} <= tuya.keys()
     assert {"Hide app creation", "Liquid Glass navigation bar", "Liquid Glass cards"} <= tuya.keys()
     assert {o["key"]: o["default"] for o in tuya["Add extra languages"]["options"]} == {"vi": True}
     for patch in tuya.values():
