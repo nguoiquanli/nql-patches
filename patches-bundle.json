@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-20T14:38:24",
+  "created_at": "2026-12-20T14:57:01",
   "description": "57 patches. See [the catalog](https://github.com/nguoiquanli/nql-patches/blob/main/PATCHES.md).",
-  "download_url": "https://github.com/nguoiquanli/nql-patches/releases/download/v3.2.1/patches-3.2.1.mpp",
+  "download_url": "https://github.com/nguoiquanli/nql-patches/releases/download/v3.2.2/patches-3.2.2.mpp",
   "signature_download_url": "",
   "public_key": "1nxcpGWYS4WCsaHCcKTuMRZgHMDb7nFHyYU2GF5vEC8=",
-  "version": "3.2.1"
+  "version": "3.2.2"
 }
