@@ -13,9 +13,6 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
@@ -106,58 +103,10 @@ val soundCloudMenuPatch = bytecodePatch(
         }.singleOrNull() ?: error("Cannot safely identify SoundCloud Application.super.onCreate()")
         startup.addInstructions(superIndex + 1,
             "invoke-static/range {v$receiver .. v$receiver}, $OPTIONS->startup(Landroid/app/Application;)V")
-        // Invoke the same composable as the first settings link, with a private
-        // argument frame. The host supplies the chevron, spacing, ripple and theme.
-        val settings = mutableClassDefBy("${APP_ROOT}settings/main/SettingsScreenKt;")
-        val screen = settings.methods.singleOrNull { m ->
-            m.parameterTypes.any { it.toString().endsWith("/SettingsState;") } &&
-                m.returnType == "V" && m.implementation != null &&
-                m.instructions.any { ins ->
-                    ((ins as? ReferenceInstruction)?.reference as? MethodReference)?.definingClass ==
-                        "${APP_ROOT}ui/components/compose/actionlists/ActionListItemKt;"
-                }
-        }
-        val rowSite = screen?.instructions?.toList()?.withIndex()?.firstOrNull { (_, ins) ->
-            val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
-            ins.opcode == Opcode.INVOKE_STATIC_RANGE && ins is RegisterRangeInstruction &&
-                ref?.definingClass == "${APP_ROOT}ui/components/compose/actionlists/ActionListItemKt;" &&
-                ref.returnType == "V" && ref.parameterTypes.size == ins.registerCount &&
-                ref.parameterTypes.take(2).map { it.toString() } ==
-                    listOf("Ljava/lang/String;", "Lkotlin/jvm/functions/Function0;") &&
-                ref.parameterTypes.takeLast(3).map { it.toString() } ==
-                    listOf("Landroidx/compose/runtime/Composer;", "I", "I")
-        }
-        val nativeRow = if (screen != null && rowSite != null) {
-            val call = rowSite.value as RegisterRangeInstruction
-            val row = (call as ReferenceInstruction).reference as MethodReference
-            val types = row.parameterTypes.map { it.toString() }
-            val signature = types.joinToString("")
-            val last = types.lastIndex
-            val bridge = MutableMethod(ImmutableMethod(settings.type, "nqlSettingsRow",
-                types.map { ImmutableMethodParameter(it, emptySet(), null) }, "V", 0x9,
-                emptySet(), emptySet(), ImmutableMethodImplementation(types.size, emptyList(), emptyList(), emptyList())))
-            bridge.addInstructions(0, """
-                invoke-static {}, $OPTIONS->menuTitle()Ljava/lang/String;
-                move-result-object v0
-                const-class v1, Lkotlin/jvm/functions/Function0;
-                invoke-static {v1}, $OPTIONS->menuAction(Ljava/lang/Class;)Ljava/lang/Object;
-                move-result-object v1
-                check-cast v1, Lkotlin/jvm/functions/Function0;
-                const/16 v${last-1}, 0x0
-                invoke-static/range {v0 .. v$last}, ${row.definingClass}->${row.name}($signature)V
-                return-void
-            """.trimIndent())
-            settings.methods.add(bridge)
-            val start = call.startRegister
-            screen.addInstructions(rowSite.index,
-                "invoke-static/range {v$start .. v${start+last}}, ${settings.type}->nqlSettingsRow($signature)V")
-            true
-        } else false
         methodsOf("settings/main/SettingsFragment").single {
             it.name == "onCreateView" && it.returnType == VIEW_TYPE
         }.beforeReturn(Opcode.RETURN_OBJECT) { r ->
-            if (nativeRow) "invoke-static/range {v$r .. v$r}, $OPTIONS->bindSettings($VIEW_TYPE)V"
-            else "invoke-static/range {v$r .. v$r}, $OPTIONS->wrap($VIEW_TYPE)$VIEW_TYPE\nmove-result-object v$r"
+            "invoke-static/range {v$r .. v$r}, $OPTIONS->wrap($VIEW_TYPE)$VIEW_TYPE\nmove-result-object v$r"
         }
         for (bar in listOf("BottomTabBar", "BottomTabBarRestyle")) {
             val methods = runCatching { methodsOf("ui/components/navigations/$bar") }.getOrNull() ?: continue
@@ -289,6 +238,25 @@ val soundCloudMotionPatch = bytecodePatch(
                     "invoke-static/range {p1 .. p2}, $OPTIONS->sheetSlide(${VIEW_TYPE}F)V")
             }
         }
+        // During Feed hide, the controller clamps every negative slide to zero
+        // before dispatching it to all the PlayerFragment presenters.
+        runCatching { methodsOf("playback/visual/ui/PlayerFragment") }.getOrNull()
+            ?.singleOrNull { m ->
+                m.returnType == "V" && m.accessFlags and 8 == 0 &&
+                    m.parameterTypes.map { it.toString() } == listOf("F") &&
+                    (m.implementation?.registerCount ?: 0) > 2 &&
+                    m.instructions.any {
+                        val ref = (it as? ReferenceInstruction)?.reference as? MethodReference
+                        ref?.definingClass == "Ljava/lang/Iterable;" && ref.name == "forEach"
+                    }
+            }?.let { m ->
+                m.addInstructionsWithLabels(0, """
+                    invoke-static/range {p0 .. p1}, $OPTIONS->repeatCollapsed(Ljava/lang/Object;F)Z
+                    move-result v0
+                    if-eqz v0, :dispatch
+                    return-void
+                """.trimIndent(), ExternalLabel("dispatch", m.getInstruction(0)))
+            }
         // Only the secondary artwork layer. Keep the actual artwork, pager and actions.
         runCatching { methodsOf("features/feed/ui/components/following/FeedArtworkBackgroundKt") }
             .getOrNull()?.filter { m ->
@@ -301,24 +269,6 @@ val soundCloudMotionPatch = bytecodePatch(
                             ?.definingClass?.endsWith("/SingletonAsyncImageKt;") == true
                     }
             }?.forEach { it.addInstructions(0, "return-void") }
-        // Feed schedules the hide separately from the initial composition. Only
-        // adjust the 50 ms argument immediately consumed by this coroutine's delay.
-        runCatching { methodsOf("features/feed/ui/FeedPlayerVisibility\$hideMiniPlayerDelayed\$1") }
-            .getOrNull()?.filter { it.name == "invokeSuspend" }?.forEach { method ->
-                val ops = method.instructions.toList()
-                for (pos in 1 until ops.size) {
-                    val delay = (ops[pos] as? ReferenceInstruction)?.reference as? MethodReference ?: continue
-                    val arg = ops[pos-1]
-                    if (delay.definingClass != "Lkotlinx/coroutines/DelayKt;" ||
-                        delay.parameterTypes.firstOrNull()?.toString() != "J" ||
-                        arg.opcode != Opcode.CONST_WIDE_16 || (arg as? WideLiteralInstruction)?.wideLiteral != 50L)
-                        continue
-                    val reg = (arg as OneRegisterInstruction).registerA
-                    if ((ops[pos] as? FiveRegisterInstruction)?.registerC == reg)
-                        method.replaceInstruction(pos-1, "const-wide/16 v$reg, 0x0")
-                }
-            }
-
         // R8 merges player and other share sheets into anonymous functions outside
         // the SoundCloud namespace. Find the Compose call instead of guessing owners.
         val recipientBar = "${APP_ROOT}ui/components/compose/social/SendToBarKt;"
@@ -363,7 +313,7 @@ val soundCloudMotionPatch = bytecodePatch(
                 }
             }
         }
-        for (owner in listOf("SlidingPlayerController\$1", "MiniPlayerLargeScreenSlider")) {
+        for (owner in listOf("SlidingPlayerController\$1", "MiniPlayerLargeScreenSlider", "PlayerOverlayBackgroundBehavior")) {
             val slider = runCatching { methodsOf("playback/ui/$owner") }.getOrNull() ?: continue
             for (method in slider) {
                 if (method.implementation == null) continue
@@ -377,6 +327,9 @@ val soundCloudMotionPatch = bytecodePatch(
                     val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
                         ?: return@forEachIndexed
                     val target = when {
+                        owner == "PlayerOverlayBackgroundBehavior" && ref.definingClass == VIEW_TYPE &&
+                            ref.name == "setAlpha" && ref.parameterTypes.singleOrNull()?.toString() == "F" ->
+                            "slideAlpha(Landroid/view/View;F)V"
                         ref.definingClass == VIEW_TYPE && ref.name == "setLayoutParams" ->
                             "slideLayout(Landroid/view/View;Landroid/view/ViewGroup\$LayoutParams;)V"
                         ref.definingClass.endsWith("/AppCompatActivity;") && ref.name == "findViewById"
@@ -428,6 +381,28 @@ val soundCloudMotionPatch = bytecodePatch(
                 """.trimIndent(), ExternalLabel("dispatchExpansion", method.getInstruction(end)))
             }
         }
+    }
+}
+
+val soundCloudPlayerMenuPatch = bytecodePatch(
+    name = "Hide player menu items",
+    description = "Choose which track actions to hide in Patch Menu.",
+    default = true,
+) {
+    compatibleWith(soundcloud)
+    category(INTERFACE)
+    dependsOn(soundCloudMenuPatch)
+    execute {
+        val ctor = methodsOf("features/bottomsheet/base/BottomSheetViewModel\$MenuData").single {
+            it.name == "<init>" && it.parameterTypes.size == 6 &&
+                it.parameterTypes.takeLast(2).map { type -> type.toString() } == listOf("Ljava/util/List;", "Z") &&
+                it.parameterTypes.first().toString().endsWith("/BottomSheetHeader;")
+        }
+        ctor.addInstructions(0, """
+            invoke-static/range {p5 .. p5}, $OPTIONS->filterActions(Ljava/util/List;)Ljava/util/List;
+            move-result-object p5
+        """.trimIndent())
+        installSoundCloudOption("PlayerMenu")
     }
 }
 

@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v3.5.2** (`main`) · **57 patches** across **3 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v3.5.2** (`main`) · **58 patches** across **3 apps** · back to [README](README.md)
 
 ---
 
@@ -36,6 +36,7 @@
 | **Hide Notifications icon** | Hide the toolbar Notifications action next to Cast, including its reserved toolbar space |
 | **Hide library items** | Choose which Library links and sections to hide in Patch Menu. |
 | **Hide navigation tabs** | Choose which bottom navigation items to hide in Patch Menu. Home remains accessible. |
+| **Hide player menu items** | Choose which track actions to hide in Patch Menu. |
 | **Hide settings items** | Choose which rows to hide in SoundCloud Settings from Patch Menu. |
 | **Home in Android Auto** | Fills the car Home tab with regular cover tiles from the phone's Home, using the app's existing account. Tracks, mixes and artists play; playlists and albums open. Publishes the real playback queue for Up next, with queue item selection. Falls back to SoundCloud's original car Home if the phone Home cannot load. |
 | **Home title** | Set a custom Home toolbar title in Patch Menu or use the localized default. |

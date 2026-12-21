@@ -1057,7 +1057,7 @@ Hãy bắt đầu nghe bất cứ khi nào bạn sẵn sàng.</string>
     <string name="menu_play_first">Phát kế tiếp</string>
     <string name="menu_play_last">Phát cuối cùng</string>
     <string name="menu_play_next_remote">Phát kế tiếp trên thiết bị khác</string>
-    <string name="menu_remove_from_downloads">Xóa bản tải</string>
+    <string name="menu_remove_from_downloads">Xóa khỏi danh sách ngoại tuyến</string>
     <string name="menu_remove_from_this_playlist">Xóa khỏi danh sách phát</string>
     <string name="menu_report_abuse">Báo cáo vi phạm</string>
     <string name="menu_repost">Đăng lại</string>

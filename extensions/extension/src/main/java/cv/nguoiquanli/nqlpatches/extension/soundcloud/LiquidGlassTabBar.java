@@ -222,6 +222,8 @@ public final class LiquidGlassTabBar {
             View.OnAttachStateChangeListener,
             View.OnLayoutChangeListener,
             ViewTreeObserver.OnPreDrawListener,
+            ViewTreeObserver.OnScrollChangedListener,
+            ViewTreeObserver.OnGlobalLayoutListener,
             Choreographer.FrameCallback {
 
         private final ViewGroup bar;
@@ -420,6 +422,8 @@ public final class LiquidGlassTabBar {
                 bar.removeOnLayoutChangeListener(this);
                 if (registeredObserver != null && registeredObserver.isAlive()) {
                     registeredObserver.removeOnPreDrawListener(this);
+                    registeredObserver.removeOnScrollChangedListener(this);
+                    registeredObserver.removeOnGlobalLayoutListener(this);
                 }
                 registeredObserver = null;
                 bar.getOverlay().remove(fgDrawable);
@@ -445,6 +449,11 @@ public final class LiquidGlassTabBar {
                 bar.setBackground(bgDrawable);
                 registeredObserver = bar.getViewTreeObserver();
                 registeredObserver.addOnPreDrawListener(this);
+                if (PatchMenu.hasMotion()) {
+                    backdropDirty = true;
+                    registeredObserver.addOnScrollChangedListener(this);
+                    registeredObserver.addOnGlobalLayoutListener(this);
+                }
                 syncTabState(true);
                 locateAndStyleMiniPlayer();
                 scheduleFrame();
@@ -461,6 +470,8 @@ public final class LiquidGlassTabBar {
             try {
                 if (registeredObserver != null && registeredObserver.isAlive()) {
                     registeredObserver.removeOnPreDrawListener(this);
+                    registeredObserver.removeOnScrollChangedListener(this);
+                    registeredObserver.removeOnGlobalLayoutListener(this);
                 }
             } catch (Throwable ignored) {
             }
@@ -1338,7 +1349,10 @@ public final class LiquidGlassTabBar {
         // ------------------------------------------------------------------ backdrop capture
 
         private static final MiniPlayerVisualizer visualizer = new MiniPlayerVisualizer();
-        private long settleAt, nextCapture;
+        private long settleAt, nextCapture, refreshAt;
+        private boolean backdropDirty = true;
+        @Override public void onScrollChanged() { backdropDirty = true; }
+        @Override public void onGlobalLayout() { backdropDirty = true; }
         private int sheetY = Integer.MIN_VALUE, barY = Integer.MIN_VALUE;
         private final Runnable resumeCapture = this::resumeAfterMotion;
 
@@ -1353,6 +1367,7 @@ public final class LiquidGlassTabBar {
                 bar.postDelayed(resumeCapture,remaining);
                 return;
             }
+            backdropDirty = true;
             settleAt = nextCapture = 0;
             if (attached) {
                 bar.invalidate();
@@ -1377,8 +1392,12 @@ public final class LiquidGlassTabBar {
                     // Capturing the backdrop also draws the Feed and player into a RenderNode.
                     // Do not repeat this work at the visualizer or display refresh rate.
                     long now = SystemClock.uptimeMillis();
-                    if (now < nextCapture) return true;
+                    // A visualizer frame alone does not change the scene behind the glass.
+                    // Periodically refresh Compose-only changes without a layout event.
+                    if (now < nextCapture || (!backdropDirty && now < refreshAt)) return true;
+                    backdropDirty = false;
                     nextCapture = now + 64;
+                    refreshAt = now + 400;
                 }
                 syncTabState(false);
                 locateAndStyleMiniPlayer();

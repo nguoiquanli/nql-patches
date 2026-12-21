@@ -16,7 +16,6 @@ public final class MenuBridge {
     private static final ThreadLocal<Object> track = new ThreadLocal<>();
     private static final ThreadLocal<Object> trackItem = new ThreadLocal<>();
     private static final ArrayList<Row> rows = new ArrayList<>();
-    private static final ArrayList<WeakReference<Object>> downloadedRows = new ArrayList<>();
     private static final class Row {
         final WeakReference<Object> item; final String url;
         Row(Object item, String url) { this.item = new WeakReference<>(item); this.url = url; }
@@ -80,23 +79,27 @@ public final class MenuBridge {
             rows.add(new Row(item, url));
         }
     }
-    /** Only duplicate a proven native row; never fabricate offline entitlement or state. */
+    static boolean isFileRow(Object value) {
+        synchronized(rows) {
+            for (Row row : rows) if (row.item.get() == value) return true;
+            return false;
+        }
+    }
     public static List<?> ensureTrackMenu(List<?> original) {
         Object model = track.get(); track.remove();
         Object itemModel = trackItem.get(); trackItem.remove();
         Activity context = activity.get();
         if(original == null || model == null || context == null || context.isFinishing()) return original;
         try {
-            String url = permalink(model);
-            if(url == null) throw new IllegalStateException("Track public link unavailable");
-            int label = context.getResources().getIdentifier("menu_download_file_lucida", "string", context.getPackageName());
-            if(label == 0) throw new IllegalStateException("Download file label unavailable");
-            int offlineLabel = context.getResources().getIdentifier("menu_download_offline_patch", "string", context.getPackageName());
-            if(offlineLabel == 0) throw new IllegalStateException("Download offline label unavailable");
+            Object removal = null;
             Object nativeItem = null;
             int position = -1;
             for(int i = 0; i < original.size(); i++) {
                 Object value = original.get(i);
+                if(value != null && value.getClass().getName().endsWith("TrackMenuItem$RemoveFromDownload")) {
+                    removal = value;
+                    position = i;
+                }
                 if(value != null && value.getClass().getName().endsWith("TrackMenuItem$SelectiveDownload")) {
                     if(nativeItem != null) throw new IllegalStateException("Ambiguous Download row");
                     nativeItem = value; position = i;
@@ -105,9 +108,36 @@ public final class MenuBridge {
             // Downloaded/hidden native state: create just the external row from the known model schema.
             Class<?> rowType = nativeItem != null ? nativeItem.getClass() : Class.forName(
                 "com.soundcloud.android.features.bottomsheet.track.TrackMenuItem$SelectiveDownload", false, model.getClass().getClassLoader());
-            Object urn = get(model, "getUrn");
+            Object urn = get(itemModel, "getUrn");
+            if(urn == null) urn = get(model, "getUrn");
             if(urn == null) urn = get(model, "getTrackUrn");
             if(urn == null) throw new IllegalStateException("Track URN unavailable");
+            Object state = itemModel == null ? null : get(itemModel, "getOfflineState");
+            if(removal != null || (state instanceof Enum && "DOWNLOADED".equals(((Enum<?>)state).name()))) {
+                // Reuse SoundCloud's click handler, confirmation and offline state updates.
+                if(removal == null) {
+                    Class<?> type = Class.forName(rowType.getName().replace("$SelectiveDownload", "$RemoveFromDownload"),
+                            false, rowType.getClassLoader());
+                    removal = type.getConstructor(urn.getClass()).newInstance(urn);
+                }
+                ArrayList<Object> normalized = new ArrayList<>();
+                position = -1;
+                for(Object value : original) {
+                    if(value != null && (value == nativeItem ||
+                            value.getClass().getName().endsWith("TrackMenuItem$RemoveFromDownload"))) {
+                        if(position < 0) position = normalized.size();
+                    } else normalized.add(value);
+                }
+                if(position < 0) position = 0;
+                normalized.add(position, removal);
+                original = normalized;
+            }
+            String url = permalink(model);
+            if(url == null) return original;
+            int label = context.getResources().getIdentifier("menu_download_file_lucida", "string", context.getPackageName());
+            if(label == 0) throw new IllegalStateException("Download file label unavailable");
+            int offlineLabel = context.getResources().getIdentifier("menu_download_offline_patch", "string", context.getPackageName());
+            if(offlineLabel == 0) throw new IllegalStateException("Download offline label unavailable");
             ArrayList<Constructor<?>> choices = new ArrayList<>();
             for(Constructor<?> c : rowType.getDeclaredConstructors()) {
                 Class<?>[] p = c.getParameterTypes();
@@ -137,25 +167,14 @@ public final class MenuBridge {
             }
             if(restored == null || external == null || title == null)
                 throw new IllegalStateException("Cannot create two distinct Download rows");
-            titleField(restored, context).setInt(restored, offlineLabel);
             title.setInt(external, label);
             ArrayList<Object> result = new ArrayList<>(original);
-            // SoundCloud reads OfflineState from TrackItem, not from its nested Track.
-            Object offlineState = get(itemModel, "getOfflineState");
-            boolean downloaded = offlineState instanceof Enum &&
-                "DOWNLOADED".equals(((Enum<?>) offlineState).name());
-            if(nativeItem == null) {
-                position = 0;
-                for(int i = 0; i < result.size(); i++) if(result.get(i) != null &&
-                    result.get(i).getClass().getName().endsWith("TrackMenuItem$RemoveFromDownload")) {position = i; break;}
-                result.add(position, restored);
-            }
-            // Keep the status attached to the exact row clicked, including a native row.
-            if(downloaded) synchronized(downloadedRows) {
-                for(Iterator<WeakReference<Object>> it = downloadedRows.iterator(); it.hasNext();)
-                    if(it.next().get() == null) it.remove();
-                if(downloadedRows.size() >= 128) downloadedRows.remove(0);
-                downloadedRows.add(new WeakReference<>(restored));
+            if(removal == null) {
+                titleField(restored, context).setInt(restored, offlineLabel);
+                if(nativeItem == null) {
+                    position = 0;
+                    result.add(position, restored);
+                }
             }
             result.add(position + 1, external);
             remember(external, url);
@@ -181,16 +200,6 @@ public final class MenuBridge {
                         for(Row row : rows) if(row.item.get() == value && value != null) { matched = true; url = row.url; break; }
                     }
                     if(matched) { open(url); return true; }
-                    synchronized(downloadedRows) {
-                        for(Iterator<WeakReference<Object>> it = downloadedRows.iterator(); it.hasNext();) {
-                            Object restored = it.next().get();
-                            if(restored == null) it.remove();
-                            else if(restored == value) {
-                                toast(activity.get(), language("Already saved offline", "Đã tải ngoại tuyến", "Уже скачано"));
-                                return true;
-                            }
-                        }
-                    }
                     if(value != null && value.getClass().getName().endsWith("TrackMenuItem$SelectiveDownload")) {
                         toast(activity.get(), language("Saving for offline use…", "Đang tải ngoại tuyến…", "Скачивание…"));
                         return false;

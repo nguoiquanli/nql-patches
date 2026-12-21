@@ -32,6 +32,8 @@ public final class PatchMenu {
     public static boolean hasTheme() { return false; }
     public static boolean hasHome() { return false; }
     public static boolean hasMotion() { return false; }
+    private static final String PLAYER = "player_actions";
+    public static boolean hasPlayerMenu() { return false; }
     public static boolean hasLibrary() { return false; }
     public static boolean hasSettings() { return false; }
     public static boolean hasTabs() { return false; }
@@ -116,38 +118,8 @@ public final class PatchMenu {
         v.setGravity(Gravity.CENTER_VERTICAL);
         v.setMinHeight(dp(c,56));
         v.setPaddingRelative(dp(c,20),dp(c,10),dp(c,20),dp(c,10));
-        v.setBackgroundResource(android.R.drawable.list_selector_background);
+        v.setBackground(press());
         return v;
-    }
-    private static java.lang.ref.WeakReference<View> settingsRoot = new java.lang.ref.WeakReference<>(null);
-    private static Object openMenu;
-    public static void bindSettings(View root) {
-        if (root == null) return;
-        init(root.getContext());
-        settingsRoot = new java.lang.ref.WeakReference<>(root);
-    }
-    public static String menuTitle() { return title(); }
-    public static Object menuAction(Class<?> function) {
-        if (openMenu == null) {
-            openMenu = java.lang.reflect.Proxy.newProxyInstance(function.getClassLoader(),
-                    new Class<?>[]{function}, (proxy, method, args) -> {
-                switch (method.getName()) {
-                    case "equals": return proxy == args[0];
-                    case "hashCode": return System.identityHashCode(proxy);
-                    case "toString": return "NQL Settings";
-                    case "invoke":
-                        View root = settingsRoot.get();
-                        if (root != null && root.isAttachedToWindow()) {
-                            Context c = root.getContext();
-                            c.startActivity(new Intent(c, OptionsActivity.class)
-                                    .putExtra("language",locale).putExtra("night",night));
-                        }
-                        return null;
-                    default: return null;
-                }
-            });
-        }
-        return openMenu;
     }
     public static View wrap(View original) {
         if (original == null) return null;
@@ -158,15 +130,17 @@ public final class PatchMenu {
         group.setBackgroundColor(background());
         TextView entry = row(c, title());
         entry.setPaddingRelative(dp(c,16),0,dp(c,16),0);
-        entry.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(
-                night ? 0x26ffffff : 0x1f000000), null, new ColorDrawable(Color.WHITE)));
-        entry.setCompoundDrawablesRelativeWithIntrinsicBounds(null,null,arrow(c,false),null);
+        entry.setTypeface(Typeface.DEFAULT_BOLD);
+        int height = id(c,"dimen","placeholder_52");
+        entry.setMinHeight(height == 0 ? dp(c,52) : c.getResources().getDimensionPixelSize(height));
+        int icon = id(c,"drawable","ic_actions_chevron_right");
+        Drawable chevron = icon == 0 ? null : c.getDrawable(icon);
+        if (chevron == null) chevron = arrow(c,false);
+        else chevron.mutate().setTint(ink());
+        entry.setCompoundDrawablesRelativeWithIntrinsicBounds(null,null,chevron,null);
         entry.setOnClickListener(v -> c.startActivity(new Intent(c, OptionsActivity.class)
                 .putExtra("language",locale).putExtra("night",night)));
         group.addView(entry, -1, -2);
-        View divider = new View(c);
-        divider.setBackgroundColor(night ? 0x22ffffff : 0x10000000);
-        group.addView(divider, -1, dp(c,6));
         // Leave the collapsing app bar in its CoordinatorLayout. Only wrap its scrolling content.
         if (original instanceof ViewGroup) {
             ViewGroup parent = (ViewGroup)original;
@@ -193,6 +167,7 @@ public final class PatchMenu {
         card.setColor(background());
         card.setCornerRadius(dp(d.getContext(),20));
         d.getWindow().setBackgroundDrawable(card);
+        if (d.getListView() != null) d.getListView().setSelector(press());
         for (int i : new int[]{-1,-2,-3}) d.getButton(i).setTextColor(night ? 0xffff8547 : 0xffbf4000);
         return d;
     }
@@ -210,6 +185,7 @@ public final class PatchMenu {
     private static void toggle(LinearLayout list, String key, String text) {
         Context c = list.getContext();
         Switch s = new Switch(c);
+        s.setBackground(press());
         s.setText(text);
         s.setTextColor(ink());
         s.setTextSize(16);
@@ -331,9 +307,84 @@ public final class PatchMenu {
         return tr("Home title","Tiêu đề trang chủ") + "\n" +
                 (value.isEmpty() ? tr("Default","Mặc định") : value);
     }
+    private static Map<String,String> playerOptions(Context c) {
+        Map<String,String> map = new LinkedHashMap<>();
+        map.put("SelectiveDownload",label(c,"menu_download_offline_patch","Offline download"));
+        map.put("File",label(c,"menu_download_file_lucida","Download file"));
+        map.put("Like",label(c,"menu_like","Like"));
+        map.put("Repost",label(c,"menu_repost","Repost"));
+        map.put("Share",label(c,"menu_share","Share"));
+        map.put("Comment",label(c,"menu_open_comments","Comments"));
+        map.put("AddToPlaylist",label(c,"menu_add_to_playlist","Add to playlist"));
+        map.put("RemoveFromPlaylist",label(c,"menu_remove_from_this_playlist","Remove from playlist"));
+        map.put("PlayFirst",label(c,"menu_play_first","Play next"));
+        map.put("PlayLast",label(c,"menu_play_last","Play last"));
+        map.put("PlayOnRemote",label(c,"menu_play_next_remote","Play on device"));
+        map.put("Station",label(c,"menu_open_station","Station"));
+        map.put("GoToAlbum",label(c,"menu_go_to_album","Go to album"));
+        map.put("GoToArtistProfile",label(c,"menu_go_to_artist","Go to artist"));
+        map.put("Info",label(c,"menu_open_info_track_page","Track info"));
+        map.put("ShowMeLessPostsLikeThat",label(c,"menu_show_me_less_posts_like_that","Show less"));
+        map.put("ReportDefault",label(c,"menu_report_abuse","Report"));
+        map.put("Distribute",label(c,"menu_distribute","Distribute"));
+        map.put("Edit",label(c,"menu_edit_track","Edit"));
+        map.put("Insights",label(c,"menu_track_insights","Insights"));
+        return map;
+    }
+    private static String actionKey(Object row) {
+        if (row == null) return "";
+        String name = row.getClass().getName();
+        String prefix = "com.soundcloud.android.features.bottomsheet.track.TrackMenuItem$";
+        if (!name.startsWith(prefix)) return "";
+        String key = name.substring(prefix.length());
+        switch (key) {
+            case "SelectiveDownload": return MenuBridge.isFileRow(row) ? "File" : key;
+            case "RemoveFromDownload": return "SelectiveDownload";
+            case "Unlike": return "Like";
+            case "Unpost": return "Repost";
+            case "ReportDsa": case "ReportTrackViaForm": return "ReportDefault";
+            default: return key;
+        }
+    }
+    public static List<?> filterActions(List<?> actions) {
+        Set<String> excluded = hidden(PLAYER);
+        if (actions == null || excluded.isEmpty()) return actions;
+        ArrayList<Object> result = new ArrayList<>(actions.size());
+        Object divider = null;
+        boolean changed = false;
+        for (Object row : actions) {
+            String key = actionKey(row);
+            if ("Divider".equals(key)) {
+                if (!result.isEmpty()) divider = row;
+            } else if (!key.isEmpty() && excluded.contains(key)) {
+                changed = true;
+            } else {
+                if (divider != null) result.add(divider);
+                divider = null;
+                result.add(row);
+            }
+        }
+        return changed ? result : actions;
+    }
+    private static Drawable press() {
+        return new RippleDrawable(android.content.res.ColorStateList.valueOf(
+                night ? 0x26ffffff : 0x1f000000), null, new ColorDrawable(Color.WHITE));
+    }
+    private static void section(LinearLayout list, String text) {
+        Context c = list.getContext();
+        TextView heading = new TextView(c);
+        heading.setText(text);
+        heading.setTextColor(ink());
+        heading.setTypeface(Typeface.DEFAULT_BOLD);
+        heading.setTextSize(18);
+        heading.setPaddingRelative(dp(c,20),dp(c,20),dp(c,20),dp(c,6));
+        list.addView(heading,-1,-2);
+    }
     private static View options(Context c) {
         LinearLayout list = new LinearLayout(c);
         list.setOrientation(LinearLayout.VERTICAL);
+        if (hasTheme() || hasHome() || hasGlass() || hasVisualizer())
+            section(list,tr("Appearance","Giao diện"));
         if (hasTheme()) {
             TextView theme = row(c,tr("Theme","Giao diện"));
             theme.setOnClickListener(v -> palette(c));
@@ -349,12 +400,17 @@ public final class PatchMenu {
         }
         if (hasGlass()) toggle(list,"glass",tr("Liquid Glass tab bar","Thanh điều hướng Liquid Glass"));
         if (hasVisualizer()) toggle(list,"visualizer",tr("Miniplayer visualizer","Hiệu ứng âm thanh trình phát thu nhỏ"));
+        if (hasCast() || hasInbox() || hasNotifications() || hasTabs())
+            section(list,tr("Navigation and controls","Điều hướng và điều khiển"));
         if (hasCast()) toggle(list,"cast",tr("Hide Cast controls","Ẩn điều khiển truyền phát"));
         if (hasInbox()) toggle(list,"inbox",tr("Hide Inbox toolbar icon","Ẩn Hộp thư trên thanh công cụ"));
         if (hasNotifications()) toggle(list,"notifications",tr("Hide Notifications icon","Ẩn biểu tượng thông báo"));
+        if (hasTabs()) picker(list,NAV,tr("Hide navigation tabs","Ẩn thẻ điều hướng"),tabs);
+        if (hasPlayerMenu() || hasLibrary() || hasSettings())
+            section(list,tr("Menus","Trình đơn"));
+        if (hasPlayerMenu()) picker(list,PLAYER,tr("Hide player menu items","Ẩn mục trong menu trình phát"),playerOptions(c));
         if (hasLibrary()) picker(list,LIB,tr("Hide library items","Ẩn mục trong Thư viện"),library);
         if (hasSettings()) picker(list,SET,tr("Hide settings items","Ẩn mục trong Cài đặt"),settings);
-        if (hasTabs()) picker(list,NAV,tr("Hide navigation tabs","Ẩn thẻ điều hướng"),tabs);
         if (list.getChildCount()==0) list.addView(row(c,tr("No configurable patches installed","Chưa cài bản vá có tùy chỉnh")));
         ScrollView scroll = new ScrollView(c);
         scroll.addView(list);
@@ -456,6 +512,47 @@ public final class PatchMenu {
     }
 
     private static long hiddenAt;
+    private static boolean belowCollapsed;
+    private static java.lang.ref.WeakReference<Object> lastCollapsed = new java.lang.ref.WeakReference<>(null);
+    public static boolean repeatCollapsed(Object fragment, float progress) {
+        if (!belowCollapsed || progress != 0f || !playerMoving()) {
+            lastCollapsed.clear();
+            return false;
+        }
+        if (lastCollapsed.get() == fragment) return true;
+        lastCollapsed = new java.lang.ref.WeakReference<>(fragment);
+        return false;
+    }
+    public static void slideAlpha(View overlay, float value) {
+        float alpha = Math.max(0f, Math.min(1f, value));
+        if (alpha != overlay.getAlpha()) overlay.setAlpha(alpha);
+    }
+
+    // Preserve Z ordering and clipping while omitting the moving sheet shadow.
+    private static java.lang.ref.WeakReference<View> movingSheet = new java.lang.ref.WeakReference<>(null);
+    private static int ambient, spot;
+    private static final Runnable restore = PatchMenu::restoreShadow;
+    private static void restoreShadow() {
+        View v = movingSheet.get();
+        movingSheet.clear();
+        if (v == null || android.os.Build.VERSION.SDK_INT < 28) return;
+        v.removeCallbacks(restore);
+        v.setOutlineAmbientShadowColor(ambient);
+        v.setOutlineSpotShadowColor(spot);
+    }
+    private static void suspendShadow(View v) {
+        if (v == null || android.os.Build.VERSION.SDK_INT < 28 || v.getZ() <= 0) return;
+        if (movingSheet.get() != v) {
+            restoreShadow();
+            movingSheet = new java.lang.ref.WeakReference<>(v);
+            ambient = v.getOutlineAmbientShadowColor();
+            spot = v.getOutlineSpotShadowColor();
+            v.setOutlineAmbientShadowColor(Color.TRANSPARENT);
+            v.setOutlineSpotShadowColor(Color.TRANSPARENT);
+        }
+        v.removeCallbacks(restore);
+        v.postDelayed(restore, 160);
+    }
     private static java.lang.ref.WeakReference<View> clipped = new java.lang.ref.WeakReference<>(null);
     private static Rect previousClip;
     public static void beginHide() {
@@ -478,6 +575,10 @@ public final class PatchMenu {
     // descending below collapsed on a hide command, restoring any previous clip.
     public static void sheetSlide(View sheet, float offset) {
         movingUntil = android.os.SystemClock.uptimeMillis() + 96;
+        belowCollapsed = offset < 0f;
+        if (!belowCollapsed) lastCollapsed.clear();
+        if (offset > -1f && offset < 1f && offset != 0f) suspendShadow(sheet);
+        else restoreShadow();
         if (offset >= 0f) {
             if (clipped.get() == sheet) resetHide();
         } else if (hidingPlayer() && clipped.get() == null && sheet != null) {
@@ -489,6 +590,11 @@ public final class PatchMenu {
     public static void sheetState(int state, View sheet) {
         if (state == 5) sheetSlide(sheet,-1f);
         else if (state == 3 || state == 4 || state == 6) resetHide();
+        if (state >= 3) {
+            belowCollapsed = false;
+            lastCollapsed.clear();
+            restoreShadow();
+        }
     }
 
     @SuppressWarnings("deprecation")
@@ -610,7 +716,7 @@ public final class PatchMenu {
                         title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, base);
                     if (scaledHome.add(title)) title.addOnLayoutChangeListener(titleLayout);
                     anchorTitle(title);
-                    float zoom = 1f + 9f * unit / base;
+                    float zoom = 1f + 12f * unit / base;
                     title.setScaleX(zoom);
                     title.setScaleY(zoom);
                     return;
