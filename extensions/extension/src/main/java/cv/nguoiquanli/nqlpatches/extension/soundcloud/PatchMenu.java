@@ -174,7 +174,7 @@ public final class PatchMenu {
         card.setCornerRadius(dp(d.getContext(),20));
         d.getWindow().setBackgroundDrawable(card);
         if (d.getListView() != null) d.getListView().setSelector(press());
-        for (int i : new int[]{-1,-2,-3}) d.getButton(i).setTextColor(night ? 0xffff8547 : 0xffbf4000);
+        for (int i : new int[]{-1,-2,-3}) d.getButton(i).setTextColor(accent(d.getContext())!=0 ? accent(d.getContext()) : night ? 0xffff8547 : 0xffbf4000);
         return d;
     }
     private static void restart(Context c) {
@@ -199,7 +199,7 @@ public final class PatchMenu {
         s.setSwitchPadding(dp(c,12));
         s.setChecked(enabled(key));
         s.setThumbTintList(new android.content.res.ColorStateList(
-            new int[][]{{android.R.attr.state_checked},{}},new int[]{0xffff5500,0xff999999}));
+            new int[][]{{android.R.attr.state_checked},{}},new int[]{accent(c)!=0 ? accent(c) : 0xffff5500,0xff999999}));
         s.setOnCheckedChangeListener((button,on) -> {
             if (key.startsWith("cover")) MorphePrefs.putBoolean(key,on);
             else prefs.edit().putBoolean(key,on).apply();
@@ -258,16 +258,18 @@ public final class PatchMenu {
     }
 
     public static final class OptionsActivity extends Activity {
+        @Override protected void attachBaseContext(Context base) {
+            String lang = locale;
+            if (lang != null && !lang.isEmpty()) {
+                Configuration override = new Configuration();
+                override.setLocale(Locale.forLanguageTag(lang));
+                base = base.createConfigurationContext(override);
+            }
+            super.attachBaseContext(base);
+        }
         @Override protected void onCreate(android.os.Bundle state) {
             super.onCreate(state);
-            String language = getIntent().getStringExtra("language");
             Context c = this;
-            if (language != null) {
-                Configuration config = new Configuration(getResources().getConfiguration());
-                config.setLocale(Locale.forLanguageTag(language));
-                c = new ContextThemeWrapper(this, android.R.style.Theme_Material_NoActionBar);
-                ((ContextThemeWrapper)c).applyOverrideConfiguration(config);
-            }
             init(c);
             night = getIntent().getBooleanExtra("night",true);
             setTitle(title());
@@ -428,6 +430,8 @@ public final class PatchMenu {
             TextView more = row(c, hasGlass() && hasVisualizer() ?
                 tr("Liquid Glass & audio visualizer","Liquid Glass và phổ âm thanh") :
                 hasGlass() ? "Liquid Glass" : tr("Audio visualizer","Phổ âm thanh"));
+            more.setCompoundDrawablesRelativeWithIntrinsicBounds(null,null,arrow(c,false),null);
+            more.setCompoundDrawablePadding(dp(c,12));
             more.setOnClickListener(v -> {
                 Activity host = MorpheSettingsMenu.findActivity(c);
                 if (host != null) MorpheSettingsDialog.show(host);
@@ -447,6 +451,7 @@ public final class PatchMenu {
         if (hasAudio()) {
             section(list,tr("Playback","Phát nhạc"));
             TextView audio = row(c,tr("Advanced audio settings","Cài đặt âm thanh nâng cao"));
+            audio.setCompoundDrawablesRelativeWithIntrinsicBounds(null,null,arrow(c,false),null);
             audio.setOnClickListener(v -> cv.nguoiquanli.nqlpatches.extension.soundcloud.audio.PlaybackBridge
                     .showSettings(MorpheSettingsMenu.findActivity(c)));
             list.addView(audio,-1,-2);

@@ -107,9 +107,6 @@ final class MorpheSettingsDialog {
     private ScrollView vizScroll;
     private LinearLayout vizList;
     private PreviewStageView previewView;
-    private int previewMode;
-    private float previewAngle = 45f;
-    private float previewVolume = 0.6f;
 
     private LiquidGlassSettingsPage.PreviewHandle lgPreview;
 
@@ -859,56 +856,11 @@ final class MorpheSettingsDialog {
         previewLabel.setTypeface(Typeface.DEFAULT_BOLD);
         chipRow.addView(previewLabel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        String[] modes = {
-                s("morphe_viz_preview_live", "Live"),
-                s("morphe_viz_preview_line", "Line"),
-                s("morphe_viz_preview_sine", "Sine")
-        };
-        LinearLayout lineControls = new LinearLayout(activity);
-        lineControls.setOrientation(LinearLayout.VERTICAL);
-        lineControls.setPadding(dp(12), 0, dp(12), dp(8));
-        lineControls.setVisibility(previewMode == 1 ? View.VISIBLE : View.GONE);
-
-        TextView[] chips = new TextView[modes.length];
-        for (int i = 0; i < modes.length; i++) {
-            final int idx = i;
-            TextView chip = new TextView(activity);
-            chip.setText(modes[i]);
-            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            chip.setPadding(dp(10), dp(4), dp(10), dp(4));
-            chip.setOnClickListener(v -> {
-                v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-                v.animate().scaleX(0.92f).scaleY(0.92f).setDuration(60L).withEndAction(() ->
-                        v.animate().scaleX(1f).scaleY(1f).setDuration(110L).start()).start();
-                previewMode = idx;
-                stylePreviewChips(chips);
-                lineControls.setVisibility(idx == 1 ? View.VISIBLE : View.GONE);
-                if (previewView != null) previewView.setMode(idx);
-            });
-            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            clp.leftMargin = dp(4);
-            chipRow.addView(chip, clp);
-            chips[i] = chip;
-        }
-        stylePreviewChips(chips);
         previewCard.addView(chipRow);
 
         previewView = new PreviewStageView(activity);
         previewCard.addView(previewView, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        addCompactSlider(lineControls, s("morphe_viz_preview_angle", "Angle"),
-                -85f, 85f, 1f, previewAngle, "%.0f\u00B0", v -> {
-                    previewAngle = v;
-                    if (previewView != null) previewView.invalidate();
-                });
-        addCompactSlider(lineControls, s("morphe_viz_preview_volume", "Level"),
-                0f, 100f, 1f, previewVolume * 100f, "%.0f%%", v -> {
-                    previewVolume = v / 100f;
-                    if (previewView != null) previewView.invalidate();
-                });
-        previewCard.addView(lineControls);
 
         root.addView(previewCard, pCardLp);
 
@@ -924,17 +876,6 @@ final class MorpheSettingsDialog {
         rebuildVisualizerSections(false, true, null);
         previewView.startLoop();
         return root;
-    }
-
-    private void stylePreviewChips(TextView[] chips) {
-        for (int i = 0; i < chips.length; i++) {
-            boolean sel = i == previewMode;
-            GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(dp(10));
-            bg.setColor(sel ? accent : (dark ? 0x1AFFFFFF : 0x14000000));
-            chips[i].setBackground(bg);
-            chips[i].setTextColor(sel ? Color.WHITE : subInk);
-        }
     }
 
     private void rebuildVisualizerSections(boolean preserveScroll, boolean animateCards,
@@ -2351,12 +2292,6 @@ final class MorpheSettingsDialog {
             removeCallbacks(tick);
         }
 
-        void setMode(int mode) {
-            previewMode = mode;
-            viz.allowIdleWithoutPlayback = (mode == 0);
-            invalidate();
-        }
-
         void onConfigChanged() {
             invalidate();
         }
@@ -2402,18 +2337,9 @@ final class MorpheSettingsDialog {
             p.setColor(dark ? 0x22FFFFFF : 0x1A000000);
             canvas.drawRoundRect(pillRect, radius, radius, p);
 
-            float[] signal = null;
-            if (previewMode == 1) {
-                fillLineSignal(cfg.numBars);
-                signal = buf;
-            } else if (previewMode == 2) {
-                fillSineSignal(cfg.numBars);
-                signal = buf;
-            }
-
-            boolean forceAnim = previewMode == 2
-                    || (previewMode == 1 && cfg.animatedGradient && cfg.gradOrient != VisualizerConfig.GRAD_BY_LEVEL);
-            boolean drawAgain = viz.draw(canvas, this, pillRect, radius, density, signal, forceAnim, false);
+            // Animate independently of playback, permissions and analyzer warm-up.
+            fillSineSignal(cfg.numBars);
+            viz.draw(canvas, this, pillRect, radius, density, buf, true, false);
 
             float playCx = left + dp(28);
             float playCy = (top + bottom) * 0.5f;
@@ -2437,39 +2363,18 @@ final class MorpheSettingsDialog {
             p.setColor(dark ? 0x33FFFFFF : 0x26000000);
             canvas.drawRoundRect(barX, playCy + dp(2), Math.min(right - dp(96), barX + dp(84)), playCy + dp(6.5f), dp(2.5f), dp(2.5f), p);
 
-            if (previewMode == 0 && !RealtimeAudioAnalyzer.isPlaying() && cfg.idleMode == 0) {
-                p.setColor(subInk);
-                p.setTextSize(12f * activity.getResources().getDisplayMetrics().scaledDensity);
-                p.setTextAlign(Paint.Align.RIGHT);
-                canvas.drawText(s("morphe_viz_preview_idle_hint", "Play a track"),
-                        right - dp(16), playCy + dp(4), p);
-            }
-
-            if (running) {
+            if (running && isShown()) {
                 removeCallbacks(tick);
-                if (drawAgain || previewMode == 2) {
-                    postOnAnimation(tick);
-                } else {
-                    postDelayed(tick, 220L);
-                }
-            }
-        }
-
-        private void fillLineSignal(int n) {
-            double clampedDeg = Math.max(-89.9, Math.min(89.9, previewAngle));
-            double tan = Math.tan(Math.toRadians(clampedDeg));
-            double vol = previewVolume * 2.0;
-            for (int i = 0; i < n; i++) {
-                double t = n > 1 ? (double) i / (n - 1) : 0.5;
-                double v = ((t - 0.5) * tan + 0.5) * vol;
-                buf[i] = (float) Math.max(0.0, Math.min(1.0, v));
+                postOnAnimation(tick);
             }
         }
 
         private void fillSineSignal(int n) {
             double nowSec = System.nanoTime() / 1e9;
             for (int i = 0; i < n; i++) {
-                double v = 0.5 + 0.45 * Math.sin(3.0 * nowSec + ((double) i / Math.max(1, n)) * 2.0 * Math.PI);
+                double phase = 6.283185 * i / Math.max(1, n);
+                double v = .45 + .23*Math.sin(3*nowSec + phase) + .14*Math.sin(5*nowSec - 3*phase)
+                        + .14*Math.pow(Math.max(0, Math.cos(9*nowSec)), 4);
                 buf[i] = (float) Math.max(0.0, Math.min(1.0, v));
             }
         }

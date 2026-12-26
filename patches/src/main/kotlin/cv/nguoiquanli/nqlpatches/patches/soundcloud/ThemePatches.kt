@@ -65,6 +65,7 @@ private fun BytecodePatchContext.screen(owner: String, hook: String) {
 private val BASE_MORPHE_STRINGS = linkedMapOf(
     "morphe_settings_title" to "Patch settings",
     "morphe_settings_empty" to "No configurable patches enabled in this build.",
+    "morphe_viz_presets_empty" to "No presets",
     "morphe_viz_title" to "Audio Visualizer",
     "morphe_viz_subtitle" to "Shapes, colors, bloom, beat pulse & DSP",
     "morphe_viz_preview" to "Preview",
@@ -253,7 +254,7 @@ private val BASE_MORPHE_STRINGS = linkedMapOf(
     "morphe_lg_restart_hint" to "Restart SoundCloud to apply",
 )
 
-private val morpheSettingsResourcePatch = resourcePatch {
+internal val morpheSettingsResourcePatch = resourcePatch {
     execute {
         document("res/values/strings.xml").use { doc ->
             val nodes = doc.getElementsByTagName("string")
@@ -339,6 +340,30 @@ val soundCloudMenuPatch = bytecodePatch(
 private val footerColors = resourcePatch {
     execute {
         document("res/values/colors.xml").use { colors ->
+            // Give each scrubber style a separate named resource, retaining its stock value.
+            if (get("res/values/styles.xml").isFile) document("res/values/styles.xml").use { styles ->
+                val items = styles.getElementsByTagName("item")
+                val keys = mutableMapOf<Pair<String,String>,String>()
+                for (i in 0 until items.length) {
+                    val item = items.item(i) as? Element ?: continue
+                    val part = when (item.getAttribute("name")) {
+                        "progressAbove" -> "played"
+                        "progressBelow" -> "remaining"
+                        else -> continue
+                    }
+                    val old = item.textContent.trim()
+                    if (!old.startsWith("@color/") && !old.startsWith("#")) continue
+                    val id = keys.getOrPut(part to old) {
+                        val key = "nql_wave_${part}_" + keys.keys.count { it.first == part }
+                        val node = colors.createElement("color")
+                        node.setAttribute("name",key)
+                        node.textContent = old
+                        colors.documentElement.appendChild(node)
+                        key
+                    }
+                    item.textContent = "@color/$id"
+                }
+            }
             for (file in listOf("bth_footer_shape", "bth_footer_shape_dark_surfaces")) {
                 val path = "res/drawable/$file.xml"
                 if (!get(path).isFile) continue

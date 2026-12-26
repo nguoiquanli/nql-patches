@@ -579,12 +579,17 @@ final class LiquidGlassSettingsPage {
 
         private boolean running;
         private boolean dragging;
+        private final LiquidGlassTabBar.GlassTabIconDrawable[] icons = new LiquidGlassTabBar.GlassTabIconDrawable[6];
+        private LiquidGlassTabBar.PlusIconDrawable plus;
+        private final String[] tabTitles;
+        private final Paint titlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int committedTab;
         private int lastTickTab = 0;
         private float springPos = 0f;
         private float springVel = 0f;
         private float targetPos = 0f;
         private float press = 0f;
-        private float pressVel = 0f;
+
         private float pressTarget = 0f;
         private long lastNs;
 
@@ -600,6 +605,12 @@ final class LiquidGlassSettingsPage {
             super(ctx);
             this.dark = dark;
             this.themeAccent = themeAccent;
+            String lang = PatchStrings.getLanguage(ctx);
+            tabTitles = "vi".equals(lang) ? new String[]{"","Khám phá","Bảng tin","","Tìm kiếm","Thư viện"}
+                    : "ja".equals(lang) ? new String[]{"","ホーム","フィード","","検索","ライブラリ"}
+                    : "ru".equals(lang) ? new String[]{"","Главная","Лента","","Поиск","Медиатека"}
+                    : new String[]{"","Home","Feed","","Search","Library"};
+            titlePaint.setTextAlign(Paint.Align.CENTER);
             this.density = ctx.getResources().getDisplayMetrics().density;
             AgslPreview helper = null;
             if (Build.VERSION.SDK_INT >= 33) {
@@ -629,6 +640,7 @@ final class LiquidGlassSettingsPage {
         @Override
         public void onConfigChanged() {
             int maxTab = LiquidGlassConfig.get().hidePlusIcon ? 3 : 4;
+            committedTab = Math.min(committedTab,maxTab);
             if (targetPos > maxTab) targetPos = maxTab;
             if (springPos > maxTab) springPos = maxTab;
             invalidate();
@@ -663,6 +675,12 @@ final class LiquidGlassSettingsPage {
                 return true;
             }
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                if (action == MotionEvent.ACTION_UP) {
+                    updateTargetFromX(x);
+                    committedTab = Math.round(targetPos);
+                }
+                targetPos = committedTab;
+                getParent().requestDisallowInterceptTouchEvent(false);
                 dragging = false;
                 pressTarget = 0f;
                 int maxTab = LiquidGlassConfig.get().hidePlusIcon ? 3 : 4;
@@ -677,7 +695,7 @@ final class LiquidGlassSettingsPage {
             int maxTab = LiquidGlassConfig.get().hidePlusIcon ? 3 : 4;
             float span = Math.max(1f, barRect.width() - dp(12));
             float norm = (x - (barRect.left + dp(6))) / span;
-            targetPos = Math.max(0f, Math.min(maxTab, norm * maxTab));
+            targetPos = Math.max(0f, Math.min(maxTab, norm * (maxTab + 1) - .5f));
             int rounded = Math.round(targetPos);
             if (rounded != lastTickTab) {
                 lastTickTab = rounded;
@@ -697,13 +715,17 @@ final class LiquidGlassSettingsPage {
             float dt = Math.min(0.05f, Math.max(0.001f, (nowNs - lastNs) / 1e9f));
             lastNs = nowNs;
 
-            float cS = 2f * (float) Math.sqrt(620f);
-            springVel += (-620f * (springPos - targetPos) - cS * springVel) * dt;
-            springPos += springVel * dt;
-
-            float cP = 2f * (float) Math.sqrt(750f);
-            pressVel += (-750f * (press - pressTarget) - cP * pressVel) * dt;
-            press = Math.max(0f, Math.min(1f, press + pressVel * dt));
+            // Analytic critically damped springs stay stable on slow preview frames.
+            float err = springPos - targetPos;
+            float slope = springVel + 25f*err;
+            float decay = (float)Math.exp(-25f*dt);
+            springPos = targetPos + (err + slope*dt)*decay;
+            springVel = (springVel - 25f*slope*dt)*decay;
+            if (Math.abs(springPos-targetPos)<.001f && Math.abs(springVel)<.01f) {
+                springPos = targetPos;
+                springVel = 0;
+            }
+            press += (pressTarget - press)*(1f-decay);
 
             LiquidGlassConfig.Snapshot lg = LiquidGlassConfig.get();
             boolean hidePlus = lg.hidePlusIcon;
@@ -797,7 +819,7 @@ final class LiquidGlassSettingsPage {
             if (lg.enabled && lg.sheenEnabled) drawSheen(canvas, barRect, barR);
             if (useAgsl && lg.lensHighlight && press > 0.01f) {
                 float span = Math.max(1f, barRect.width() - dp(12));
-                float hx = barRect.left + dp(6) + (springPos / Math.max(1, tabCount - 1)) * span;
+                float hx = barRect.left + dp(6) + ((springPos + .5f) / tabCount) * span;
                 agsl.drawHighlight(canvas, p, barRect, hx, barRect.centerY(), press);
             }
             drawMockTabs(canvas, barRect, lg, tabCount, false);
@@ -996,70 +1018,38 @@ final class LiquidGlassSettingsPage {
             float innerL = r.left + dp(6);
             float innerW = Math.max(1f, r.width() - dp(12));
             float slotW = innerW / tabCount;
-            float iconHalf = dp(lg.iconSizeDp * 0.42f);
             float cy = r.centerY();
-            // Kinds: [Home, Feed, (Plus), Search, Library]
-            int[] kinds = lg.hidePlusIcon ? new int[]{0, 1, 3, 4} : new int[]{0, 1, 2, 3, 4};
-
-            for (int i = 0; i < kinds.length; i++) {
-                int kind = kinds[i];
-                float cx = innerL + slotW * (i + 0.5f);
-                boolean active = highlightAll || (Math.round(targetPos) == i);
-                int col = active
-                        ? (dark ? 0xFFFFFFFF : 0xFF14161C)
-                        : (dark ? 0x88FFFFFF : 0x66000000);
-
-                p.reset();
-                p.setAntiAlias(true);
-                p.setColor(col);
-                if (kind == 2) {
-                    if (lg.showPlusChip) {
-                        tmpR.set(cx - dp(22), cy - dp(16), cx + dp(22), cy + dp(16));
-                        p.setColor(dark ? 0x22FFFFFF : 0x16000000);
-                        c.drawRoundRect(tmpR, dp(16), dp(16), p);
-                        p.setStyle(Paint.Style.STROKE);
-                        p.setStrokeWidth(dp(0.9f));
-                        p.setColor(dark ? 0x5CFFFFFF : 0x40000000);
-                        c.drawRoundRect(tmpR, dp(16), dp(16), p);
-                    }
-                    p.setStyle(Paint.Style.STROKE);
-                    p.setStrokeWidth(dp(2f));
-                    p.setStrokeCap(Paint.Cap.ROUND);
-                    p.setColor(dark ? 0xEBFFFFFF : 0xDD161616);
-                    float arm = Math.min(dp(8), iconHalf);
-                    c.drawLine(cx - arm, cy, cx + arm, cy, p);
-                    c.drawLine(cx, cy - arm, cx, cy + arm, p);
+            for (int i=0;i<tabCount;i++) {
+                int kind = i+1+(lg.hidePlusIcon && i>=2 ? 1 : 0);
+                float cx=innerL+slotW*(i+.5f);
+                android.graphics.drawable.Drawable icon;
+                if (kind==3) {
+                    if (plus==null || plus.showChip!=lg.showPlusChip)
+                        plus=new LiquidGlassTabBar.PlusIconDrawable(density,dark,lg.showPlusChip);
+                    icon=plus;
                 } else {
-                    p.setStyle(Paint.Style.STROKE);
-                    p.setStrokeWidth(dp(1.8f));
-                    if (kind == 0) {
-                        triPath.reset();
-                        triPath.moveTo(cx, cy - iconHalf);
-                        triPath.lineTo(cx + iconHalf, cy - iconHalf * 0.1f);
-                        triPath.lineTo(cx + iconHalf * 0.78f, cy + iconHalf * 0.85f);
-                        triPath.lineTo(cx - iconHalf * 0.78f, cy + iconHalf * 0.85f);
-                        triPath.lineTo(cx - iconHalf, cy - iconHalf * 0.1f);
-                        triPath.close();
-                        p.setStyle(active ? Paint.Style.FILL : Paint.Style.STROKE);
-                        c.drawPath(triPath, p);
-                    } else if (kind == 1) {
-                        p.setStyle(Paint.Style.FILL);
-                        c.drawRoundRect(cx - iconHalf * 0.75f, cy - iconHalf * 0.25f, cx + iconHalf * 0.75f, cy + iconHalf * 0.85f, dp(2), dp(2), p);
-                        c.drawRoundRect(cx - iconHalf * 0.55f, cy - iconHalf * 0.62f, cx + iconHalf * 0.55f, cy - iconHalf * 0.42f, dp(1), dp(1), p);
-                    } else if (kind == 3) {
-                        float sr = iconHalf * 0.58f;
-                        c.drawCircle(cx - dp(1.5f), cy - dp(1.5f), sr, p);
-                        c.drawLine(cx + sr * 0.55f, cy + sr * 0.55f, cx + iconHalf * 0.85f, cy + iconHalf * 0.85f, p);
-                    } else {
-                        p.setStyle(Paint.Style.FILL);
-                        c.drawRoundRect(cx - iconHalf * 0.75f, cy - iconHalf * 0.8f, cx - iconHalf * 0.42f, cy + iconHalf * 0.8f, dp(1), dp(1), p);
-                        c.drawRoundRect(cx - iconHalf * 0.2f, cy - iconHalf * 0.8f, cx + iconHalf * 0.13f, cy + iconHalf * 0.8f, dp(1), dp(1), p);
-                        c.save();
-                        c.rotate(-14f, cx + iconHalf * 0.5f, cy);
-                        c.drawRoundRect(cx + iconHalf * 0.34f, cy - iconHalf * 0.8f, cx + iconHalf * 0.67f, cy + iconHalf * 0.8f, dp(1), dp(1), p);
-                        c.restore();
-                    }
+                    if (icons[kind]==null) icons[kind]=new LiquidGlassTabBar.GlassTabIconDrawable(kind,density,false,dark);
+                    icons[kind].setState(highlightAll || Math.round(targetPos)==i,dark);
+                    icon=icons[kind];
                 }
+                int w=Math.min(Math.round(slotW),icon.getIntrinsicWidth());
+                int h=Math.min(Math.round(r.height()),icon.getIntrinsicHeight());
+                float iconY = cy;
+                if (kind!=3) {
+                    String label = tabTitles[kind];
+                    titlePaint.setTextSize(dp(10));
+                    float width = titlePaint.measureText(label);
+                    if (width > slotW-dp(3)) titlePaint.setTextSize(dp(10)*(slotW-dp(3))/width);
+                    boolean active = highlightAll || Math.round(targetPos)==i;
+                    titlePaint.setColor(active ? (dark ? 0xffffffff : 0xff141418)
+                            : (dark ? 0xffaab0ba : 0xff5a5e66));
+                    c.drawText(label,cx,r.bottom-dp(8),titlePaint);
+                    iconY -= dp(6);
+                    h=w=Math.min(w,Math.round(dp(30)));
+                }
+                int x=Math.round(cx-w*.5f), y=Math.round(iconY-h*.5f);
+                icon.setBounds(x,y,x+w,y+h);
+                icon.draw(c);
             }
         }
 

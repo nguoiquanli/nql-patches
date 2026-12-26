@@ -29,7 +29,7 @@ val extraLanguagesPatch = resourcePatch(
     vietnamese = booleanOption(key = "vi", title = "Tiếng Việt", default = true, description = "Vietnamese")
     japanese = booleanOption(key = "ja", title = "日本語", default = false, description = "Japanese")
     russian = booleanOption(key = "ru", title = "Русский", default = false, description = "Russian")
-    dependsOn(serverLabels)
+    dependsOn(serverLabels, morpheSettingsResourcePatch)
     execute {
         for (language in selectedLanguages()) addLanguage(language)
     }

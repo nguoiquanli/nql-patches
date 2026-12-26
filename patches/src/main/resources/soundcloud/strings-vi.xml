@@ -3235,4 +3235,5 @@ Hãy thử lại sau</string>
     <string name="morphe_lg_zalgo_filter">Lọc chữ lỗi Zalgo</string>
     <string name="morphe_lg_zalgo_filter_sub">Xóa ký tự kết hợp gây lỗi trong tiêu đề</string>
     <string name="morphe_lg_haptics">Phản hồi rung</string>
+    <string name="morphe_viz_presets_empty">Chưa có bộ thiết lập</string>
 </resources>

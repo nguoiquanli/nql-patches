@@ -396,7 +396,7 @@ public final class LiquidGlassTabBar {
     }
 
     /** Bold centered "+" glyph inside a clean 54x38dp frosted glass pill. */
-    private static final class PlusIconDrawable extends Drawable {
+    static final class PlusIconDrawable extends Drawable {
         final boolean dark;
         final boolean showChip;
         private final float density;
@@ -448,7 +448,7 @@ public final class LiquidGlassTabBar {
     }
 
     /** Minimalist, enlarged liquid-glass tab icons. */
-    private static final class GlassTabIconDrawable extends Drawable {
+    static final class GlassTabIconDrawable extends Drawable {
         final int kind;
         boolean active;
         boolean dark;
@@ -2399,28 +2399,6 @@ public final class LiquidGlassTabBar {
                 if (itemId != View.NO_ID) {
                     try { bar.getClass().getMethod("setSelectedItemId", int.class).invoke(bar, itemId); } catch (Throwable ignored) {}
                 }
-            }
-            if (!beforeSelected && tabView != plusTabView && classifyTabView(tabView, visibleIndex) == KIND_SEARCH) {
-                final long startMs = SystemClock.uptimeMillis();
-                final long[] lastLayout = {startMs};
-                final View root = bar.getRootView();
-                final ViewTreeObserver.OnGlobalLayoutListener ll = () -> lastLayout[0] = SystemClock.uptimeMillis();
-                root.getViewTreeObserver().addOnGlobalLayoutListener(ll);
-                bar.postOnAnimation(new Runnable() {
-                    @Override public void run() {
-                        long now = SystemClock.uptimeMillis();
-                        boolean timeout = now - startMs > 600L;
-                        boolean settled = now - startMs >= 120L && now - lastLayout[0] >= 60L;
-                        boolean alive = attached && tabView.isAttachedToWindow();
-                        if (!alive || timeout || settled) {
-                            ViewTreeObserver vto = root.getViewTreeObserver();
-                            if (vto.isAlive()) vto.removeOnGlobalLayoutListener(ll);
-                            if (alive) try { tabView.performClick(); } catch (Throwable ignored) {}
-                            return;
-                        }
-                        bar.postOnAnimation(this);
-                    }
-                });
             }
         }
 

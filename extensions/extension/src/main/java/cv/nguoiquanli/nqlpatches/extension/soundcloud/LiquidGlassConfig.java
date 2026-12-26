@@ -148,7 +148,7 @@ public final class LiquidGlassConfig {
                 miniLongPressMenu = true;
                 miniPullGlow = true;
                 playRingGlow = true;
-                accentControls = false;
+                accentControls = true;
                 zalgoFilter = true;
                 haptics = true;
                 return;
@@ -180,7 +180,7 @@ public final class LiquidGlassConfig {
             miniLongPressMenu = p.getBoolean(K_MINI_LONG_PRESS, true);
             miniPullGlow = p.getBoolean(K_MINI_PULL_GLOW, true);
             playRingGlow = p.getBoolean(K_PLAY_RING_GLOW, true);
-            accentControls = p.getBoolean(K_ACCENT_CONTROLS, false);
+            accentControls = p.getBoolean(K_ACCENT_CONTROLS, true);
             zalgoFilter = p.getBoolean(K_ZALGO_FILTER, true);
             haptics = p.getBoolean(K_HAPTICS, true);
         }
@@ -310,7 +310,7 @@ public final class LiquidGlassConfig {
                 o.put("mini_long_press", true);
                 o.put("mini_pull_glow", true);
                 o.put("play_ring_glow", true);
-                o.put("accent_controls", false);
+                o.put("accent_controls", true);
                 o.put("zalgo_filter", true);
                 o.put("haptics", true);
             }
@@ -391,7 +391,7 @@ public final class LiquidGlassConfig {
         ed.putBoolean(K_MINI_LONG_PRESS, base.optBoolean("mini_long_press", true));
         ed.putBoolean(K_MINI_PULL_GLOW, base.optBoolean("mini_pull_glow", true));
         ed.putBoolean(K_PLAY_RING_GLOW, base.optBoolean("play_ring_glow", true));
-        ed.putBoolean(K_ACCENT_CONTROLS, base.optBoolean("accent_controls", false));
+        ed.putBoolean(K_ACCENT_CONTROLS, base.optBoolean("accent_controls", true));
         ed.putBoolean(K_ZALGO_FILTER, base.optBoolean("zalgo_filter", true));
         ed.putBoolean(K_HAPTICS, base.optBoolean("haptics", true));
         ed.apply();

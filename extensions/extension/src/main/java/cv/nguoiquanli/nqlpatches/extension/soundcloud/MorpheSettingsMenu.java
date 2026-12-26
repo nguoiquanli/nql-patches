@@ -185,6 +185,10 @@ public final class MorpheSettingsMenu {
 
     static int resolveAccentColor(Context c) {
         if (c != null) {
+            int chosen = PatchMenu.accent(c);
+            if (chosen != 0) return chosen;
+        }
+        if (c != null) {
             for (String name : new String[]{"shared_colors_special_action", "soundcloud_orange"}) {
                 int id = resId(c, "color", name);
                 if (id != 0) {

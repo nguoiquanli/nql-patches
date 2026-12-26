@@ -41,6 +41,13 @@ final class SurfaceColors {
                     if (accent != 0) java.util.Collections.addAll(targets,
                             "shared_colors_special_action","soundcloud_orange","progressAbove","progressBelow",
                             "dark_mode_link","light_mode_link");
+                    if (accent != 0) for (String part : new String[]{"played","remaining"}) {
+                        for (int i=0; i<64; i++) {
+                            String name="nql_wave_"+part+"_"+i;
+                            if (res.getIdentifier(name,"color",c.getPackageName())==0) break;
+                            targets.add(name);
+                        }
+                    }
                     for (String name : targets) {
                         int id = res.getIdentifier(name,"color",c.getPackageName());
                         if ((id >>> 24) != 127) continue;
@@ -104,7 +111,9 @@ final class SurfaceColors {
         int key = 0;
         for (String name : ids.values()) {
             int value = color;
-            if (accent != 0) switch (name) {
+            if (name.startsWith("nql_wave_played_")) value = accent;
+            else if (name.startsWith("nql_wave_remaining_")) value = (accent & 0xffffff) | 0x66000000;
+            else if (accent != 0) switch (name) {
                 case "progressBelow": value = (accent & 0xffffff) | 0x66000000; break;
                 case "shared_colors_special_action": case "soundcloud_orange": case "progressAbove":
                 case "dark_mode_link": case "light_mode_link": value = accent; break;
