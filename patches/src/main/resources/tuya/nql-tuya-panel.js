@@ -114,7 +114,7 @@ function (vi, dark, mini) {
             if (track || inside) return true;
         }
         if (settings && /(?:^|[-_ ])(?:back|arrow|chevron|navback|return)(?:[-_ ]|$)/.test(name)
-                && el.offsetWidth <= 60 && el.offsetHeight <= 60) {
+                && el.getBoundingClientRect().width <= 60 && el.getBoundingClientRect().height <= 60) {
             set('color','rgb(255, 255, 255)');
             if (/^(img|svg|image)$/.test(el.localName) || !el.children.length)
                 set('filter','brightness(0) invert(1)');

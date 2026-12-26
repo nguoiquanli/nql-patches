@@ -6,7 +6,7 @@ on:
 concurrency: release
 jobs:
   release:
-    if: github.event.head_commit.message == 'Refine Tuya dark switches and enlarge Facebook seek icons for v4.0.0'
+    if: github.event.head_commit.message == 'Measure Tuya SVG navigation icons using their rendered bounds'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     permissions:
