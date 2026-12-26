@@ -27,6 +27,7 @@ public final class PatchMenu {
     public static boolean hasCast() { return false; }
     public static boolean hasInbox() { return false; }
     public static boolean hasNotifications() { return false; }
+    public static boolean hasAudio() { return false; }
     public static boolean hasCover() { return false; }
     public static boolean hasGlass() { return false; }
     public static boolean hasVisualizer() { return false; }
@@ -442,6 +443,13 @@ public final class PatchMenu {
                 new String[]{"650","300","1000"},new String[]{"650 ms","300 ms","1000 ms"});
             toggle(list,"cover_light",tr("Tint light mode","Áp dụng cho giao diện sáng"));
             toggle(list,"cover_wait",tr("Wait for playback","Chờ bắt đầu phát"));
+        }
+        if (hasAudio()) {
+            section(list,tr("Playback","Phát nhạc"));
+            TextView audio = row(c,tr("Advanced audio settings","Cài đặt âm thanh nâng cao"));
+            audio.setOnClickListener(v -> cv.nguoiquanli.nqlpatches.extension.soundcloud.audio.PlaybackBridge
+                    .showSettings(MorpheSettingsMenu.findActivity(c)));
+            list.addView(audio,-1,-2);
         }
         if (hasCast() || hasInbox() || hasNotifications() || hasTabs())
             section(list,tr("Navigation and controls","Điều hướng và điều khiển"));

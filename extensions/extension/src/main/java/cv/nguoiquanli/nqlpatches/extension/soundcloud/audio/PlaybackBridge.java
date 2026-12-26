@@ -226,6 +226,11 @@ public final class PlaybackBridge {
         });
     }
 
+    public static void showSettings(Activity host) {
+        if (host != null && !host.isFinishing() && !host.isDestroyed())
+            AdvancedAudioBottomSheet.show(host);
+    }
+
     public static void openAudioPanel() {
         final Activity act = currentActivity.get();
         if (act == null || act.isFinishing() || act.isDestroyed()) return;

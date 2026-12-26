@@ -138,9 +138,10 @@ val advancedAudioSettingsPatch = bytecodePatch(
 ) {
     compatibleWith(soundcloud)
     category(PLAYBACK)
-    dependsOn(menuAbiPatch, advancedAudioResourcePatch)
+    dependsOn(menuAbiPatch, advancedAudioResourcePatch, soundCloudMenuPatch)
 
     execute {
+        installSoundCloudOption("Audio")
         val appName = advApplicationClass
             ?: throw PatchException("SoundCloud <application android:name> not found in AndroidManifest.xml")
         val appOnCreate = findAppMethod("L${appName.replace('.', '/')};", "onCreate", emptyList(), "V")
@@ -278,7 +279,7 @@ private fun BytecodePatchContext.hookTrackBottomSheetMenu() {
         """
             instance-of v$scratchReg, v$itemReg, $ADV_MENU_ITEM
             if-eqz v$scratchReg, :morphe_not_adv_audio
-            invoke-static {}, $BRIDGE->openAudioPanel()V
+            invoke-static {v$fragmentReg}, $BRIDGE->openAudioPanelForFragment($OBJECT)V
             invoke-virtual {v$fragmentReg}, Lcom/google/android/material/bottomsheet/BottomSheetDialogFragment;->dismissAllowingStateLoss()V
             sget-object v$scratchReg, $unitField
             return-object v$scratchReg
