@@ -82,7 +82,8 @@ public final class DeviceSettings implements Application.ActivityLifecycleCallba
         Observer o = new Observer(root, vi, dark && !automatic, mini);
         active.put(a, o);
         root.getViewTreeObserver().addOnGlobalLayoutListener(o);
-        root.post(o);
+        // The first layout may already contain a live WebView.
+        o.run();
     }
 
     private void stop(Activity a) {
@@ -105,7 +106,9 @@ public final class DeviceSettings implements Application.ActivityLifecycleCallba
         final View root;
         final boolean vi, dark, mini;
         boolean running = true, queued;
-        long last, web;
+        long last;
+        final long start = SystemClock.uptimeMillis();
+        final WeakHashMap<WebView, Long> probes = new WeakHashMap<>();
         Observer(View root, boolean vi, boolean dark, boolean mini) {
             this.root = root;
             this.vi = vi;
@@ -117,26 +120,33 @@ public final class DeviceSettings implements Application.ActivityLifecycleCallba
             if (!running || queued) return;
             queued = true;
             root.removeCallbacks(this);
-            root.postDelayed(this, Math.max(0, last + 160 - SystemClock.uptimeMillis()));
+            long now = SystemClock.uptimeMillis();
+            if (now - start < 600 && now - last >= 16) run();
+            else root.postDelayed(this, Math.max(0, last + 64 - now));
         }
 
         public void run() {
             if (!running) return;
             queued = false;
             last = SystemClock.uptimeMillis();
-            if (root.isShown()) {
-                boolean inject = last >= web;
-                if (inject) web = last + 1400;
-                apply(root, inject);
-            }
-            // Some downloaded panels repaint or replace their document without an Android layout.
-            if (running && !queued) root.postDelayed(this, 1500);
+            apply(root);
+            // Probe during startup even if the renderer never requests another layout.
+            long age = last - start;
+            if (running && !queued) root.postDelayed(this, age < 600 ? 48 : age < 2400 ? 160 : 900);
         }
 
-        private void apply(View view, boolean inject) {
+        private void apply(View view) {
             if (view.getVisibility() != View.VISIBLE || view instanceof EditText) return;
             if (view instanceof WebView) {
-                if (inject) installDocument((WebView)view, vi, dark, mini);
+                WebView page = (WebView)view;
+                Long next = probes.get(page);
+                if (next == null || last >= next) {
+                    probes.put(page, last + 48);
+                    installDocument(page, vi, dark, mini, result -> {
+                        if (running && "true".equals(result))
+                            probes.put(page, SystemClock.uptimeMillis() + (page.getProgress() < 100 ? 80 : 850));
+                    });
+                }
                 return;
             }
             if (vi && view instanceof TextView) {
@@ -148,15 +158,16 @@ public final class DeviceSettings implements Application.ActivityLifecycleCallba
                     if ("Cập nhật phần mềm".equals(translated)) text.setMaxLines(2);
                 }
             }
-            if (dark) tint(view);
+            if (dark) tint(view, mini);
             if (view instanceof ViewGroup) {
                 ViewGroup group = (ViewGroup)view;
-                for (int i = 0; i < group.getChildCount(); i++) apply(group.getChildAt(i), inject);
+                for (int i = 0; i < group.getChildCount(); i++) apply(group.getChildAt(i));
             }
         }
     }
 
-    private static void installDocument(WebView web, boolean vi, boolean dark, boolean mini) {
+    private static void installDocument(WebView web, boolean vi, boolean dark, boolean mini,
+                                        android.webkit.ValueCallback<String> ready) {
         try {
             if (!web.getSettings().getJavaScriptEnabled()) return;
             if (script == null) {
@@ -168,7 +179,7 @@ public final class DeviceSettings implements Application.ActivityLifecycleCallba
                     script = out.toString(StandardCharsets.UTF_8.name());
                 }
             }
-            web.evaluateJavascript("(" + script + ")(" + vi + "," + dark + "," + mini + ")", null);
+            web.evaluateJavascript("(" + script + ")(" + vi + "," + dark + "," + mini + ")", ready);
         } catch (IOException | RuntimeException ignored) { /* detached or already destroyed */ }
     }
 
@@ -182,13 +193,28 @@ public final class DeviceSettings implements Application.ActivityLifecycleCallba
         return Color.red(color) >= 252 ? 0xff212226 : 0xff101114;
     }
 
-    private static void tint(View view) {
+    // A mini-app may put its native title on top of a WebView or a bitmap.
+    // Leave the original ink alone unless a dark surface is known.
+    private static boolean darkBehind(View v) {
+        while (v != null && v.getId() != android.R.id.content) {
+            Drawable bg = v.getBackground();
+            if (bg instanceof ColorDrawable) {
+                int c = ((ColorDrawable)bg).getColor();
+                if (Color.alpha(c) >= 200)
+                    return Math.max(Color.red(c), Math.max(Color.green(c), Color.blue(c))) < 120;
+            } else if (bg != null) return false;
+            v = v.getParent() instanceof View ? (View)v.getParent() : null;
+        }
+        return false;
+    }
+
+    private static void tint(View view, boolean mini) {
         Drawable bg = view.getBackground();
         if (bg != null) tintDrawable(bg, 0);
         if (view instanceof TextView) {
             TextView text = (TextView)view;
             int ink = text.getCurrentTextColor();
-            if (text.isEnabled() && neutral(ink) && Color.red(ink) < 145)
+            if ((!mini || darkBehind(view)) && text.isEnabled() && neutral(ink) && Color.red(ink) < 145)
                 text.setTextColor(Color.red(ink) < 65 ? 0xfff1f2f4 : 0xffbec0c6);
         }
     }
