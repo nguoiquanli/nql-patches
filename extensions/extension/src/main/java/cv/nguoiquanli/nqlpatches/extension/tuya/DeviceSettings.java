@@ -72,7 +72,7 @@ public final class DeviceSettings implements Application.ActivityLifecycleCallba
         if (root == null) return;
         boolean react = name.contains("ThingRCTSmartPanel");
         if (dark) {
-            a.getWindow().setBackgroundDrawable(new ColorDrawable(0xff101114));
+            a.getWindow().setBackgroundDrawable(new ColorDrawable(0xff000000));
             if (Build.VERSION.SDK_INT >= 29 && !react) root.setForceDarkAllowed(false);
             int flags = a.getWindow().getDecorView().getSystemUiVisibility();
             a.getWindow().getDecorView().setSystemUiVisibility(flags &
@@ -104,6 +104,20 @@ public final class DeviceSettings implements Application.ActivityLifecycleCallba
 
     private static final class Observer implements ViewTreeObserver.OnGlobalLayoutListener, Runnable {
         final View root;
+        private void lightIcons() {
+            View decor = root.getRootView();
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.view.WindowInsetsController controller = decor.getWindowInsetsController();
+                if (controller == null) return;
+                int mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
+                if ((controller.getSystemBarsAppearance() & mask) != 0)
+                    controller.setSystemBarsAppearance(0, mask);
+            } else {
+                int flags = decor.getSystemUiVisibility();
+                if ((flags & View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR) != 0)
+                    decor.setSystemUiVisibility(flags & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+            }
+        }
         final boolean vi, dark, mini;
         boolean running = true, queued;
         long last;
@@ -129,6 +143,7 @@ public final class DeviceSettings implements Application.ActivityLifecycleCallba
             if (!running) return;
             queued = false;
             last = SystemClock.uptimeMillis();
+            if (dark) lightIcons();
             apply(root);
             // Probe during startup even if the renderer never requests another layout.
             long age = last - start;
@@ -190,7 +205,7 @@ public final class DeviceSettings implements Application.ActivityLifecycleCallba
 
     private static int surface(int color) {
         if (!neutral(color) || Color.red(color) < 198) return color;
-        return Color.red(color) >= 252 ? 0xff212226 : 0xff101114;
+        return Color.red(color) >= 252 ? 0xff1b1b1b : 0xff000000;
     }
 
     // A mini-app may put its native title on top of a WebView or a bitmap.
@@ -208,7 +223,29 @@ public final class DeviceSettings implements Application.ActivityLifecycleCallba
         return false;
     }
 
+    private static final ColorStateList ARROW = ColorStateList.valueOf(0xffefefef);
+    private static final ColorStateList TRACK = new ColorStateList(
+            new int[][]{{android.R.attr.state_checked}, {}}, new int[]{0xff23865c, 0xff626267});
+    private static final ColorStateList THUMB = new ColorStateList(
+            new int[][]{{android.R.attr.state_checked}, {}}, new int[]{Color.WHITE, 0xffdddddf});
+
     private static void tint(View view, boolean mini) {
+        if (view instanceof android.widget.Switch) {
+            android.widget.Switch toggle = (android.widget.Switch)view;
+            if (toggle.getTrackTintList() != TRACK) toggle.setTrackTintList(TRACK);
+            if (toggle.getThumbTintList() != THUMB) toggle.setThumbTintList(THUMB);
+            return;
+        }
+        if (view instanceof android.widget.ImageView && view.getId() > 0 && view.getWidth() > 0
+                && view.getWidth() <= 52 * view.getResources().getDisplayMetrics().density) {
+            try {
+                String id = view.getResources().getResourceEntryName(view.getId());
+                if (id.matches("(^|.*_)(back|back_btn|back_icon|arrow_left|arrow_right|chevron|iv_back)$")) {
+                    android.widget.ImageView icon = (android.widget.ImageView)view;
+                    if (icon.getImageTintList() != ARROW) icon.setImageTintList(ARROW);
+                }
+            } catch (android.content.res.Resources.NotFoundException ignored) {}
+        }
         Drawable bg = view.getBackground();
         if (bg != null) tintDrawable(bg, 0);
         if (view instanceof TextView) {

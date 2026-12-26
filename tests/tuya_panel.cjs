@@ -25,11 +25,18 @@ const script = require("node:fs").readFileSync(__dirname + "/../patches/src/main
       assert.deepEqual(await page.locator("p").allTextContents(),vi ? expected : labels);
       assert.equal(await page.locator("input").inputValue(),"Timer");
       assert.equal(await page.locator("button").evaluate(el=>getComputedStyle(el).color),"rgb(255, 0, 0)");
-      assert.equal(await page.locator("p").first().evaluate(el=>getComputedStyle(el).backgroundColor),dark ? "rgb(33, 34, 38)" : "rgb(255, 255, 255)");
-      assert.equal(await page.locator("body").evaluate(el=>getComputedStyle(el).backgroundImage.includes("22, 35, 52")),dark);
+      assert.equal(await page.locator("p").first().evaluate(el=>getComputedStyle(el).backgroundColor),dark ? "rgb(27, 27, 27)" : "rgb(255, 255, 255)");
+      assert.equal(await page.locator("body").evaluate(el=>getComputedStyle(el).backgroundImage.includes("rgb(0, 0, 0)")),dark);
       await page.locator("p").first().evaluate(el=>el.firstChild.data="Kiểm tra ngâng cấp firmware");
       await page.waitForTimeout(180);
       assert.equal(await page.locator("p").first().textContent(),vi ? "Cập nhật phần mềm" : "Kiểm tra ngâng cấp firmware");
+      await page.evaluate(() => document.body.insertAdjacentHTML("beforeend",
+        '<svg class="nav-back" width="20" height="20"></svg><div role="switch" aria-checked="false" style="width:44px;height:24px"></div>'));
+      const toggle = page.locator('[role=switch]');
+      assert.equal(await toggle.evaluate(el => getComputedStyle(el).backgroundColor === 'rgb(91, 91, 96)'), dark);
+      assert.equal(await page.locator('svg').evaluate(el => getComputedStyle(el).filter !== 'none'), dark);
+      await toggle.evaluate(el => el.setAttribute("aria-checked","true"));
+      assert.notEqual(await toggle.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(91, 91, 96)');
       assert.deepEqual(errors, []);
       await page.close();
     }

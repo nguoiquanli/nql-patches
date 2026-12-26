@@ -42,7 +42,7 @@ function (vi, dark, mini) {
         if (seen.has(root)) return;
         seen.add(root);
         observer.observe(root, {subtree:true, childList:true, characterData:true,
-            attributes:true, attributeFilter:['class','style']});
+            attributes:true, attributeFilter:['class','style','aria-checked']});
     }
     function pale(value) {
         const c = value.match(/[\d.]+/g);
@@ -51,6 +51,38 @@ function (vi, dark, mini) {
     function coversPanel(el) {
         return innerWidth > 0 && innerHeight > 0 &&
             el.offsetWidth >= innerWidth * .88 && el.offsetHeight >= innerHeight * .58;
+    }
+    let settings = false;
+    function controls(el) {
+        if (!el.style) return false;
+        const name = [el.localName, el.id, el.getAttribute('class'), el.getAttribute('role'),
+            el.getAttribute('aria-label')].join(' ').toLowerCase();
+        const set = (key, value) => {
+            if (el.style.getPropertyValue(key) !== value && el.style.getPropertyPriority(key) !== 'important')
+                el.style.setProperty(key, value, 'important');
+        };
+        if (/switch|toggle/.test(name) && !/switch.*(row|cell|item|label|wrapper)/.test(name)) {
+            if (/thumb|knob|handle|dot/.test(name)) {
+                set('background-color','rgb(225, 225, 228)');
+            } else if (el.offsetWidth > 0 && el.offsetWidth < 90) {
+                // Outline works on image and custom controls without covering the on-state fill.
+                set('box-shadow','inset 0 0 0 1px rgba(255, 255, 255, 0.42)');
+                if (el.getAttribute('aria-checked') === 'false' || /[-_]off\b/.test(name))
+                    set('background-color','rgb(91, 91, 96)');
+                else if (el.style.backgroundColor === 'rgb(91, 91, 96)')
+                    el.style.removeProperty('background-color');
+            }
+            else return false;
+            return true;
+        }
+        if (/(?:^|[-_ ])(?:back|arrow|chevron|navback|return)(?:[-_ ]|$)/.test(name)
+                && el.offsetWidth <= 60 && el.offsetHeight <= 60) {
+            set('color','rgb(255, 255, 255)');
+            if (/^(img|svg|image)$/.test(el.localName) || !el.children.length)
+                set('filter','brightness(0) invert(1)');
+            return true;
+        }
+        return false;
     }
     function tint(el) {
         const css = getComputedStyle(el);
@@ -64,19 +96,26 @@ function (vi, dark, mini) {
                 el.style.setProperty('background-color','#1e242d','important');
         } else if (gradient && !image.includes('url(') && gradient.every(stop =>
                 pale(stop) || /^rgba\([^)]*,\s*0(?:\.0+)?\)$/.test(stop))) {
-            el.style.setProperty('background-image','linear-gradient(#162334,#101114)','important');
+            el.style.setProperty('background-image',settings ? 'linear-gradient(#000,#000)' :
+                'linear-gradient(#162334,#000000)','important');
         }
         if (!image.includes('url(') && el === doc.documentElement && bg === 'rgba(0, 0, 0, 0)')
-            el.style.setProperty('background-color', '#101114', 'important');
+            el.style.setProperty('background-color', '#000000', 'important');
         if (!image.includes('url(') && pale(bg)) el.style.setProperty('background-color',
-            bg.startsWith('rgb(255, 255, 255') && el !== doc.body ? '#212226' : '#101114', 'important');
+            bg.startsWith('rgb(255, 255, 255') && el !== doc.body && el !== doc.documentElement && !coversPanel(el) ? '#1b1b1b' : '#000000', 'important');
         const c = ink.match(/[\d.]+/g);
+        if (settings && el.childElementCount === 0 &&
+                /^(device settings|general settings|cài đặt thiết bị|cài đặt chung)$/i.test(el.textContent.trim())) {
+            if (el.style.color !== 'rgb(158, 158, 162)')
+                el.style.setProperty('color','rgb(158, 158, 162)','important');
+            return;
+        }
         if (image.includes('url(') && !coversPanel(el)) return;
         if (c && (c.length === 3 || +c[3] > .45) && Math.max(...c.slice(0,3)) < 160 &&
             Math.max(...c.slice(0,3)) - Math.min(...c.slice(0,3)) < 48)
             el.style.setProperty('color', +c[0] > 95 ? '#bec0c6' : '#f1f2f4', 'important');
         // Keep light labels legible over canvases and third-party artwork.
-        if (mini && css.textShadow === 'none' && Array.from(el.childNodes).some(
+        if (mini && !settings && css.textShadow === 'none' && Array.from(el.childNodes).some(
                 n => n.nodeType === 3 && n.data.trim()) && pale(css.color))
             el.style.setProperty('text-shadow','0 1px 3px #000, 0 0 2px #000','important');
     }
@@ -93,12 +132,14 @@ function (vi, dark, mini) {
             return;
         }
         if (el.nodeType === 1) {
+            const control = settings && controls(el);
+            if (control && /^(svg|img|image)$/.test(el.localName)) return;
             if (dark && el.tagName === 'IMG' && coversPanel(el) &&
                 /^(absolute|fixed)$/.test(getComputedStyle(el).position) &&
                 el.style.filter !== 'brightness(0.16)')
                 el.style.setProperty('filter','brightness(0.16)','important');
             if (el.matches(skip) || el.isContentEditable) return;
-            if (dark) tint(el);
+            if (dark && !control) tint(el);
             if (el.shadowRoot) { watch(el.shadowRoot); visit(el.shadowRoot); }
         }
         for (const child of el.childNodes) visit(child);
@@ -111,6 +152,13 @@ function (vi, dark, mini) {
             enabled = /device settings|general settings|split quick controls|device network|firmware|gỡ bỏ thiết bị|cài đặt thiết bị|all on.*all off|alarm clock|đồng hồ báo thức|bật tất cả.*tắt tất cả/is.test(text)
                 || /deviceId|devId|groupId/.test(Object.keys((window.gzlConstant || {}).initialProperties || {}).join(' '));
             if (enabled) pending.add(doc.documentElement);
+        }
+        if (enabled && dark) {
+            const next = /device settings|general settings|cài đặt thiết bị|cài đặt chung|gỡ bỏ thiết bị|remove device/i.test(doc.body.textContent);
+            if (next !== settings) {
+                settings = next;
+                pending.add(doc.documentElement);
+            }
         }
         const batch = [...pending];
         pending.clear();
