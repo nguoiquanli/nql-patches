@@ -27,6 +27,7 @@ public final class PatchMenu {
     public static boolean hasCast() { return false; }
     public static boolean hasInbox() { return false; }
     public static boolean hasNotifications() { return false; }
+    public static boolean hasCover() { return false; }
     public static boolean hasGlass() { return false; }
     public static boolean hasVisualizer() { return false; }
     public static boolean hasTheme() { return false; }
@@ -57,6 +58,7 @@ public final class PatchMenu {
         }
     }
     private static void init(Context c) {
+        MorphePrefs.init(c);
         Configuration config = c.getResources().getConfiguration();
         night = (config.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         android.util.TypedValue bg = new android.util.TypedValue();
@@ -76,6 +78,9 @@ public final class PatchMenu {
         }
     }
     private static boolean enabled(String key) {
+        if ("glass".equals(key)) return MorphePrefs.getBoolean("lg_enabled", true);
+        if ("visualizer".equals(key)) return MorphePrefs.getBoolean("viz_enabled", true);
+        if (key.startsWith("cover")) return MorphePrefs.getBoolean(key, !key.equals("cover"));
         return prefs != null && prefs.getBoolean(key, true);
     }
     private static Set<String> hidden(String group) {
@@ -195,7 +200,8 @@ public final class PatchMenu {
         s.setThumbTintList(new android.content.res.ColorStateList(
             new int[][]{{android.R.attr.state_checked},{}},new int[]{0xffff5500,0xff999999}));
         s.setOnCheckedChangeListener((button,on) -> {
-            prefs.edit().putBoolean(key,on).apply();
+            if (key.startsWith("cover")) MorphePrefs.putBoolean(key,on);
+            else prefs.edit().putBoolean(key,on).apply();
             restart(c);
         });
         list.addView(s,-1,-2);
@@ -380,7 +386,21 @@ public final class PatchMenu {
         heading.setPaddingRelative(dp(c,20),dp(c,20),dp(c,20),dp(c,6));
         list.addView(heading,-1,-2);
     }
+    private static void choose(LinearLayout list,String key,String title,String[] values,String[] names) {
+        Context c = list.getContext();
+        TextView entry = row(c,title);
+        entry.setOnClickListener(v -> {
+            int selected = Arrays.asList(values).indexOf(MorphePrefs.getString(key,values[0]));
+            show(new AlertDialog.Builder(c).setTitle(title).setSingleChoiceItems(names,selected,(dlg,i)->{
+                MorphePrefs.putString(key,values[i]);
+                dlg.dismiss();
+                restart(c);
+            }));
+        });
+        list.addView(entry,-1,-2);
+    }
     private static View options(Context c) {
+        init(c);
         LinearLayout list = new LinearLayout(c);
         list.setOrientation(LinearLayout.VERTICAL);
         if (hasTheme() || hasHome() || hasGlass() || hasVisualizer())
@@ -398,8 +418,26 @@ public final class PatchMenu {
             edit.setOnClickListener(v -> editTitle(c,edit));
             list.addView(edit,-1,-2);
         }
-        if (hasGlass()) toggle(list,"glass",tr("Liquid Glass tab bar","Thanh điều hướng Liquid Glass"));
-        if (hasVisualizer()) toggle(list,"visualizer",tr("Miniplayer visualizer","Hiệu ứng âm thanh trình phát thu nhỏ"));
+        if (hasGlass() || hasVisualizer()) {
+            TextView more = row(c, hasGlass() && hasVisualizer() ?
+                tr("Liquid Glass & audio visualizer","Liquid Glass và phổ âm thanh") :
+                hasGlass() ? "Liquid Glass" : tr("Audio visualizer","Phổ âm thanh"));
+            more.setOnClickListener(v -> {
+                Activity host = MorpheSettingsMenu.findActivity(c);
+                if (host != null) MorpheSettingsDialog.show(host);
+            });
+            list.addView(more,-1,-2);
+        }
+        if (hasCover()) {
+            section(list,tr("Dynamic cover theme","Màu theo ảnh bìa"));
+            toggle(list,"cover",tr("Use cover colors","Dùng màu ảnh bìa"));
+            choose(list,"cover_style",tr("Gradient","Chuyển sắc"),
+                new String[]{"full","amoled","subtle"},new String[]{tr("Full","Toàn phần"),"AMOLED",tr("Subtle","Nhẹ")});
+            choose(list,"cover_duration",tr("Transition","Thời gian chuyển màu"),
+                new String[]{"650","300","1000"},new String[]{"650 ms","300 ms","1000 ms"});
+            toggle(list,"cover_light",tr("Tint light mode","Áp dụng cho giao diện sáng"));
+            toggle(list,"cover_wait",tr("Wait for playback","Chờ bắt đầu phát"));
+        }
         if (hasCast() || hasInbox() || hasNotifications() || hasTabs())
             section(list,tr("Navigation and controls","Điều hướng và điều khiển"));
         if (hasCast()) toggle(list,"cast",tr("Hide Cast controls","Ẩn điều khiển truyền phát"));
