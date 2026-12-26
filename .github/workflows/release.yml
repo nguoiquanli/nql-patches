@@ -1,5 +1,8 @@
 name: Release
 on:
+  push:
+    branches: [main]
+    paths: [".github/releases/*.md"]
   workflow_dispatch:
     inputs:
       version:
@@ -13,7 +16,7 @@ on:
 concurrency: release
 jobs:
   release:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Release v'))
     runs-on: ubuntu-latest
     timeout-minutes: 35
     permissions:
@@ -25,6 +28,14 @@ jobs:
       VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@v7
+      - name: Read release version from commit title
+        if: github.event_name == 'push'
+        run: |
+          title="$(git log -1 --format=%s)"
+          [[ "$title" =~ ^Release\ v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || exit 1
+          version="${BASH_REMATCH[1]}"
+          test -s ".github/releases/$version.md"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -44,6 +55,7 @@ jobs:
           python3 .github/scripts/verify_bundle.py "$VERSION"
           python3 .github/scripts/check_catalog.py
           python3 .github/scripts/generate_patches_readme.py "$GITHUB_REPOSITORY" main patches-list.json README.md
+          if [ "$GITHUB_EVENT_NAME" = push ]; then export NOTES="$(cat .github/releases/$VERSION.md)"; fi
           python3 .github/scripts/release.py prepare
           sha256sum "patches/build/libs/patches-$VERSION.mpp"
       - uses: actions/attest-build-provenance@v4
