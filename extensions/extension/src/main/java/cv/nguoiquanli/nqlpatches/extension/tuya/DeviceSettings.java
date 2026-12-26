@@ -79,7 +79,7 @@ public final class DeviceSettings implements Application.ActivityLifecycleCallba
                     ~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR));
         }
         boolean automatic = react && Build.VERSION.SDK_INT >= 29 && night;
-        Observer o = new Observer(root, vi, dark && !automatic, mini);
+        Observer o = new Observer(root, vi, dark && !automatic, mini, dark);
         active.put(a, o);
         root.getViewTreeObserver().addOnGlobalLayoutListener(o);
         // The first layout may already contain a live WebView.
@@ -118,16 +118,17 @@ public final class DeviceSettings implements Application.ActivityLifecycleCallba
                     decor.setSystemUiVisibility(flags & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
             }
         }
-        final boolean vi, dark, mini;
+        final boolean vi, dark, mini, darkControls;
         boolean running = true, queued;
         long last;
         final long start = SystemClock.uptimeMillis();
         final WeakHashMap<WebView, Long> probes = new WeakHashMap<>();
-        Observer(View root, boolean vi, boolean dark, boolean mini) {
+        Observer(View root, boolean vi, boolean dark, boolean mini, boolean darkControls) {
             this.root = root;
             this.vi = vi;
             this.dark = dark;
             this.mini = mini;
+            this.darkControls = darkControls;
         }
 
         public void onGlobalLayout() {
@@ -173,6 +174,7 @@ public final class DeviceSettings implements Application.ActivityLifecycleCallba
                     if ("Cập nhật phần mềm".equals(translated)) text.setMaxLines(2);
                 }
             }
+            if (darkControls && tintSwitch(view)) return;
             if (dark) tint(view, mini);
             if (view instanceof ViewGroup) {
                 ViewGroup group = (ViewGroup)view;
@@ -225,17 +227,38 @@ public final class DeviceSettings implements Application.ActivityLifecycleCallba
 
     private static final ColorStateList ARROW = ColorStateList.valueOf(0xffefefef);
     private static final ColorStateList TRACK = new ColorStateList(
-            new int[][]{{android.R.attr.state_checked}, {}}, new int[]{0xff23865c, 0xff626267});
+            new int[][]{{android.R.attr.state_checked}, {}}, new int[]{0xff23865c, 0xff5b5b60});
     private static final ColorStateList THUMB = new ColorStateList(
-            new int[][]{{android.R.attr.state_checked}, {}}, new int[]{Color.WHITE, 0xffdddddf});
+            new int[][]{{android.R.attr.state_checked}, {}}, new int[]{Color.WHITE, Color.WHITE});
 
-    private static void tint(View view, boolean mini) {
+    private static boolean tintSwitch(View view) {
+        if (!(view instanceof android.widget.CompoundButton)) return false;
         if (view instanceof android.widget.Switch) {
+            if (Build.VERSION.SDK_INT >= 29 && view.isForceDarkAllowed()) view.setForceDarkAllowed(false);
             android.widget.Switch toggle = (android.widget.Switch)view;
             if (toggle.getTrackTintList() != TRACK) toggle.setTrackTintList(TRACK);
             if (toggle.getThumbTintList() != THUMB) toggle.setThumbTintList(THUMB);
-            return;
+            return true;
         }
+        // ReactSwitch inherits SwitchCompat. Keep the host's drawable geometry and listeners.
+        Class<?> type = view.getClass();
+        while (type != null && !type.getSimpleName().equals("SwitchCompat") &&
+                !type.getSimpleName().equals("ReactSwitch")) type = type.getSuperclass();
+        if (type == null) return false;
+        try {
+            for (String part : new String[]{"Track", "Thumb"}) {
+                ColorStateList colors = part.equals("Track") ? TRACK : THUMB;
+                if (type.getMethod("get" + part + "TintList").invoke(view) != colors)
+                    type.getMethod("set" + part + "TintList", ColorStateList.class).invoke(view, colors);
+            }
+            if (Build.VERSION.SDK_INT >= 29 && view.isForceDarkAllowed()) view.setForceDarkAllowed(false);
+            return true;
+        } catch (ReflectiveOperationException | SecurityException ignored) {
+            return false;
+        }
+    }
+
+    private static void tint(View view, boolean mini) {
         if (view instanceof android.widget.ImageView && view.getId() > 0 && view.getWidth() > 0
                 && view.getWidth() <= 52 * view.getResources().getDisplayMetrics().density) {
             try {

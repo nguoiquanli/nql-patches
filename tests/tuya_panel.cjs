@@ -37,6 +37,25 @@ const script = require("node:fs").readFileSync(__dirname + "/../patches/src/main
       assert.equal(await page.locator('svg').evaluate(el => getComputedStyle(el).filter !== 'none'), dark);
       await toggle.evaluate(el => el.setAttribute("aria-checked","true"));
       assert.notEqual(await toggle.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(91, 91, 96)');
+      await page.evaluate(() => {
+        document.body.innerHTML = `<p>Abnormal Temperature Alert</p>
+          <img class="switch-icon" width="32" height="32">
+          <div class="switch" style="width:48px;height:28px;background:#333">
+            <div style="width:24px;height:24px;background:white"></div></div>
+          <style>.toggle::after{content:"";display:block;width:20px;height:20px;background:#222}</style>
+          <div class="toggle" data-state="off" style="width:44px;height:24px"></div>`;
+      });
+      const read = (selector,prop,pseudo=null) => page.locator(selector).evaluate(
+        (el,[p,s])=>getComputedStyle(el,s)[p],[prop,pseudo]);
+      assert.equal(await read("img","boxShadow"),"none");
+      assert.equal(await read(".switch","boxShadow"),"none");
+      assert.equal(await read(".switch","backgroundColor"),dark ? "rgb(91, 91, 96)" : "rgb(51, 51, 51)");
+      assert.equal(await read(".switch div","backgroundColor"),"rgb(255, 255, 255)");
+      assert.equal(await read(".toggle","backgroundColor","::after"),dark ? "rgb(255, 255, 255)" : "rgb(34, 34, 34)");
+      await page.locator(".toggle").evaluate(el=>el.dataset.state="on");
+      if (dark) assert.equal(await read(".toggle","backgroundColor"),"rgb(35, 134, 92)");
+      await page.locator(".switch").evaluate(el=>el.style.backgroundColor="rgb(0, 155, 75)");
+      assert.equal(await read(".switch","backgroundColor"),"rgb(0, 155, 75)");
       assert.deepEqual(errors, []);
       await page.close();
     }

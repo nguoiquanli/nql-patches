@@ -41,8 +41,19 @@ function (vi, dark, mini) {
     function watch(root) {
         if (seen.has(root)) return;
         seen.add(root);
+        if (dark) {
+            const style = doc.createElement('style');
+            style.textContent = `
+                [data-nql-track="off"] {background-color:rgb(91,91,96)!important}
+                [data-nql-track="on"] {background-color:rgb(35,134,92)!important}
+                [data-nql-track] {border-radius:999px!important}
+                [data-nql-thumb] {background-color:white!important;border-radius:50%!important}
+                [data-nql-before]::before,[data-nql-after]::after {background-color:white!important}
+            `;
+            (root === doc.documentElement ? doc.head || root : root).appendChild(style);
+        }
         observer.observe(root, {subtree:true, childList:true, characterData:true,
-            attributes:true, attributeFilter:['class','style','aria-checked']});
+            attributes:true, attributeFilter:['class','style','aria-checked','data-state','checked','role']});
     }
     function pale(value) {
         const c = value.match(/[\d.]+/g);
@@ -61,21 +72,48 @@ function (vi, dark, mini) {
             if (el.style.getPropertyValue(key) !== value && el.style.getPropertyPriority(key) !== 'important')
                 el.style.setProperty(key, value, 'important');
         };
-        if (/switch|toggle/.test(name) && !/switch.*(row|cell|item|label|wrapper)/.test(name)) {
-            if (/thumb|knob|handle|dot/.test(name)) {
-                set('background-color','rgb(225, 225, 228)');
-            } else if (el.offsetWidth > 0 && el.offsetWidth < 90) {
-                // Outline works on image and custom controls without covering the on-state fill.
-                set('box-shadow','inset 0 0 0 1px rgba(255, 255, 255, 0.42)');
-                if (el.getAttribute('aria-checked') === 'false' || /[-_]off\b/.test(name))
-                    set('background-color','rgb(91, 91, 96)');
-                else if (el.style.backgroundColor === 'rgb(91, 91, 96)')
-                    el.style.removeProperty('background-color');
+        if (el.matches('img,svg,image,canvas,input') && /switch|toggle/.test(name)) return true;
+        if (el.closest('svg') && el.localName !== 'svg') return true;
+        const mark = (key,value) => {
+            if (!value) el.removeAttribute(key);
+            else if (el.getAttribute(key) !== value) el.setAttribute(key,value);
+        };
+        const parent = el.parentElement || el.getRootNode().host;
+        const inside = parent && parent.closest('[data-nql-track]');
+        const candidate = /switch|toggle/.test(name) || inside || el.hasAttribute('data-nql-track');
+        if (candidate) {
+            const w = el.offsetWidth, h = el.offsetHeight;
+            const round = (x,y) => y >= 10 && y <= 48 && Math.abs(x-y) <= 3;
+            const thumb = inside && round(w,h) && !el.childElementCount && !el.textContent.trim();
+            mark('data-nql-thumb',thumb ? '1' : '');
+            if (thumb) return true;
+            const track = w >= 22 && w <= 90 && h >= 14 && h <= 48 && w/h >= 1.35 && w/h <= 2.6
+                && /switch|toggle/.test(name) && !/wrapper|label|icon|row|cell/.test(name)
+                && !el.textContent.trim() && !el.querySelector('img,svg,canvas');
+            let state = '';
+            if (track) {
+                const flag = el.getAttribute('aria-checked') || el.getAttribute('data-state');
+                if (flag) state = /^(true|on|checked)$/.test(flag) ? 'on' :
+                    /^(false|off|unchecked)$/.test(flag) ? 'off' : '';
+                else if (/(^|[-_ ])(off|unchecked|inactive)(\b|_)/.test(name)) state = 'off';
+                else if (/(^|[-_ ])(on|checked|active)(\b|_)/.test(name)) state = 'on';
+                else if (inside) state = inside.getAttribute('data-nql-track');
+                else {
+                    el.removeAttribute('data-nql-track');
+                    const rgb = getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
+                    if (rgb && (rgb.length === 3 || +rgb[3] > 0) &&
+                        Math.max(...rgb.slice(0,3))-Math.min(...rgb.slice(0,3)) < 16) state = 'off';
+                }
             }
-            else return false;
-            return true;
+            mark('data-nql-track',state);
+            for (const side of ['before','after']) {
+                const css = track && getComputedStyle(el,'::'+side);
+                mark('data-nql-'+side,css && css.content !== 'none' &&
+                    round(parseFloat(css.width),parseFloat(css.height)) ? '1' : '');
+            }
+            if (track || inside) return true;
         }
-        if (/(?:^|[-_ ])(?:back|arrow|chevron|navback|return)(?:[-_ ]|$)/.test(name)
+        if (settings && /(?:^|[-_ ])(?:back|arrow|chevron|navback|return)(?:[-_ ]|$)/.test(name)
                 && el.offsetWidth <= 60 && el.offsetHeight <= 60) {
             set('color','rgb(255, 255, 255)');
             if (/^(img|svg|image)$/.test(el.localName) || !el.children.length)
@@ -132,7 +170,7 @@ function (vi, dark, mini) {
             return;
         }
         if (el.nodeType === 1) {
-            const control = settings && controls(el);
+            const control = dark && controls(el);
             if (control && /^(svg|img|image)$/.test(el.localName)) return;
             if (dark && el.tagName === 'IMG' && coversPanel(el) &&
                 /^(absolute|fixed)$/.test(getComputedStyle(el).position) &&
@@ -149,7 +187,7 @@ function (vi, dark, mini) {
         if (!doc.body) return;
         if (!enabled) {
             const text = doc.body.textContent;
-            enabled = /device settings|general settings|split quick controls|device network|firmware|gỡ bỏ thiết bị|cài đặt thiết bị|all on.*all off|alarm clock|đồng hồ báo thức|bật tất cả.*tắt tất cả/is.test(text)
+            enabled = /abnormal (temperature|humidity) alert|device settings|general settings|split quick controls|device network|firmware|gỡ bỏ thiết bị|cài đặt thiết bị|all on.*all off|alarm clock|đồng hồ báo thức|bật tất cả.*tắt tất cả/is.test(text)
                 || /deviceId|devId|groupId/.test(Object.keys((window.gzlConstant || {}).initialProperties || {}).join(' '));
             if (enabled) pending.add(doc.documentElement);
         }
