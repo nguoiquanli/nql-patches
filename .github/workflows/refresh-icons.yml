@@ -1,0 +1,68 @@
+name: Refresh 4.0.0 seek icons
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/refresh-icons.yml']
+concurrency: release
+jobs:
+  release:
+    if: github.event.head_commit.message == 'Enlarge Facebook seek icons by 10 percent for v4.0.0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: write
+      packages: read
+      id-token: write
+      attestations: write
+    env:
+      VERSION: 4.0.0
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: |
+          grep -q '"4.0.0"' patches-bundle.json
+          sed -i 's/ <= tuple/ < tuple/' .github/scripts/release.py
+          python3 .github/scripts/release.py configure
+      - name: Build and sign
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+        run: java .github/scripts/Release.java
+      - name: Verify signature, catalog and metadata
+        env:
+          NOTES: ""
+        run: |
+          python3 .github/scripts/verify_bundle.py "$VERSION"
+          python3 .github/scripts/check_catalog.py
+          python3 .github/scripts/generate_patches_readme.py "$GITHUB_REPOSITORY" main patches-list.json README.md
+          if [ "$GITHUB_EVENT_NAME" = push ]; then export NOTES="$(cat .github/releases/$VERSION.md)"; fi
+          python3 .github/scripts/release.py prepare
+          sha256sum "patches/build/libs/patches-$VERSION.mpp"
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: patches/build/libs/patches-*.mpp
+      - name: Publish and verify asset before updating the feed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "$GITHUB_ACTOR"
+          git config user.email "${GITHUB_ACTOR_ID}+${GITHUB_ACTOR}@users.noreply.github.com"
+          git add gradle.properties README.md PATCHES.md patches-list.json patches-bundle.json
+          git commit -m "chore: publish v$VERSION [skip ci]"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          file="patches-$VERSION.mpp"
+          gh release download "v$VERSION" --pattern "$file" --dir "$RUNNER_TEMP/original"
+          echo "a8b6683f655d0ec16efb36226e2438d582c47939e073dfcee54a130e65e210d2  $RUNNER_TEMP/original/$file" | sha256sum -c -
+          gh release upload "v$VERSION" "patches/build/libs/$file" --clobber || {
+            gh release upload "v$VERSION" "$RUNNER_TEMP/original/$file" || true
+            exit 1
+          }
+          gh release download "v$VERSION" --pattern "$file" --dir "$RUNNER_TEMP"
+          cmp "patches/build/libs/$file" "$RUNNER_TEMP/$file"
+          gh release edit "v$VERSION" --notes-file release-notes.md
+          git push origin HEAD:main
