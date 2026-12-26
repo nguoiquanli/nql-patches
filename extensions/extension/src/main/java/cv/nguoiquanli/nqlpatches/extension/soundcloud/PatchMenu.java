@@ -407,8 +407,13 @@ public final class PatchMenu {
             section(list,tr("Appearance","Giao diện"));
         if (hasTheme()) {
             TextView theme = row(c,tr("Theme","Giao diện"));
-            theme.setOnClickListener(v -> palette(c));
+            theme.setOnClickListener(v -> palette(c,false));
             list.addView(theme,-1,-2);
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                TextView accents=row(c,tr("Accent color","Màu nhấn"));
+                accents.setOnClickListener(v -> palette(c,true));
+                list.addView(accents,-1,-2);
+            }
         }
         if (hasHome()) toggle(list,"home",tr("Show Home title","Hiện tiêu đề Trang chủ"));
         if (hasHome()) {
@@ -455,19 +460,42 @@ public final class PatchMenu {
         return scroll;
     }
 
-    private static void palette(Context c) {
-        String key = "dark";
+    static int accent(Context c) {
+        if (prefs == null || !hasTheme()) return 0;
+        int choice = prefs.getInt("accent",0);
+        if (choice != 1) return choice;
+        if (android.os.Build.VERSION.SDK_INT >= 31)
+            return c.getColor(android.R.color.system_accent1_500);
+        return 0;
+    }
+    private static void palette(Context c, boolean accent) {
+        String key = accent ? "accent" : "dark";
         int saved = prefs.getInt(key,0);
         int[] colors = {0,0xff000000,0xff161616,0xff102030,0xff241729};
         String[] names = {tr("SoundCloud default","Mặc định SoundCloud"),"AMOLED",
                 tr("Graphite","Than chì"),tr("Blue","Xanh dương"),tr("Plum","Tím mận"),
                 tr("Custom","Tùy chỉnh")};
+        if (accent) {
+            boolean monet = android.os.Build.VERSION.SDK_INT >= 31;
+            colors = new int[]{0,0xffdc143c,0xff1e90ff,0xff32cd32,0xff8a2be2,0xffff69b4,0xff00bcd4,0xffffb300,1};
+            names = new String[]{tr("Default","Mặc định"),tr("Crimson","Đỏ"),tr("Blue","Xanh dương"),
+                tr("Green","Xanh lá"),tr("Purple","Tím"),tr("Pink","Hồng"),"Cyan",tr("Gold","Vàng"),
+                "Material You",tr("Custom","Tùy chỉnh")};
+            if (!monet) {
+                colors=Arrays.copyOf(colors,colors.length-1);
+                names=Arrays.copyOf(names,names.length-1);
+                names[names.length-1]=tr("Custom","Tùy chỉnh");
+            }
+        }
+        choosePalette(c,key,saved,colors,names,accent);
+    }
+    private static void choosePalette(Context c,String key,int saved,int[] colors,String[] names,boolean accent) {
         int selected = names.length-1;
         for (int i=0;i<colors.length;i++) {
             if (colors[i]==saved) selected=i;
-            if (i>0) names[i]+=String.format(Locale.ROOT,"   #%06X",colors[i]&0xffffff);
+            if (i>0 && colors[i]!=1) names[i]+=String.format(Locale.ROOT,"   #%06X",colors[i]&0xffffff);
         }
-        show(dialog(c,tr("Theme","Giao diện"))
+        show(dialog(c,accent ? tr("Accent color","Màu nhấn") : tr("Theme","Giao diện"))
             .setSingleChoiceItems(names,selected,(d,i) -> {
                 d.dismiss();
                 if (i<colors.length) {
@@ -486,7 +514,7 @@ public final class PatchMenu {
                     String hex = input.getText().toString().trim();
                     if (!hex.matches("#?[a-fA-F0-9]{6}")) { input.setError("#RRGGBB"); return; }
                     int color = Color.parseColor(hex.startsWith("#") ? hex : "#"+hex);
-                    if (Color.luminance(color)>0.18f) {
+                    if (!accent && Color.luminance(color)>0.18f) {
                         input.setError(tr("Choose a darker color","Chọn màu tối hơn"));
                         return;
                     }
@@ -500,7 +528,7 @@ public final class PatchMenu {
         if (value==0) edit.remove(key); else edit.putInt(key,value);
         edit.apply();
         if (android.os.Build.VERSION.SDK_INT >= 30)
-            SurfaceColors.install(c.getApplicationContext(),value);
+            SurfaceColors.install(c.getApplicationContext(),prefs.getInt("dark",0));
         restart(c);
     }
 

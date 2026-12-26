@@ -3695,7 +3695,7 @@ public final class LiquidGlassTabBar {
                 path.addRoundRect(rect, radius, radius, Path.Direction.CW);
                 canvas.clipPath(path);
 
-                if (Build.VERSION.SDK_INT >= 33 && miniLensShader != null && canvas.isHardwareAccelerated()) {
+                if (!(PatchMenu.hasMotion() && PatchMenu.playerMoving()) && Build.VERSION.SDK_INT >= 33 && miniLensShader != null && canvas.isHardwareAccelerated()) {
                     if (backdropNode == null) backdropNode = new RenderNode("sc_mini_backdrop");
                     ensureRecorded(backdropNode, w, h);
                     float refPx = dpf(lg.refractionDp * lg.miniRefractionScale);
@@ -3737,7 +3737,7 @@ public final class LiquidGlassTabBar {
                         && visualizer.draw(canvas, page, rect, radius, density)) {
                     page.postInvalidateOnAnimation();
                 }
-                miniBloom.draw(canvas, rect, radius, dpf(1f + 0.35f * pullGlow), (0.78f + 0.22f * pullGlow) * lg.rimAlpha, -45f);
+                if (!PatchMenu.hasMotion() || !PatchMenu.playerMoving()) miniBloom.draw(canvas, rect, radius, dpf(1f + 0.35f * pullGlow), (0.78f + 0.22f * pullGlow) * lg.rimAlpha, -45f);
             }
 
             @Override public void setAlpha(int alpha) {}
