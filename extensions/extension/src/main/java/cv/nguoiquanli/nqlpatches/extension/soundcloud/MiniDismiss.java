@@ -24,18 +24,65 @@ final class MiniDismiss {
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static volatile WeakReference<MediaSession> current = new WeakReference<>(null);
     private static volatile boolean dismissed;
+    private static volatile int generation;
+    private static boolean acknowledged;
+    private static long requestedAt;
+    private static Watch watch;
+
+    // Rebinding the footer or switching tabs can reset visibility after onStop.
+    private static final class Watch implements android.view.ViewTreeObserver.OnGlobalLayoutListener,
+            View.OnAttachStateChangeListener {
+        final View bar;
+        final int id;
+        final android.view.ViewTreeObserver tree;
+        Watch(View bar) {
+            this.bar = bar;
+            id = bar.getResources().getIdentifier("footer_controls","id",bar.getContext().getPackageName());
+            tree = bar.getViewTreeObserver();
+            tree.addOnGlobalLayoutListener(this);
+            bar.addOnAttachStateChangeListener(this);
+        }
+        public void onGlobalLayout() {
+            if (watch != this || !dismissed) return;
+            WeakReference<View> ref = hidden.get(bar);
+            View view = ref == null ? null : ref.get();
+            if (view == null || !view.isAttachedToWindow()) {
+                View replacement = id == 0 ? null : bar.getRootView().findViewById(id);
+                if (replacement != null && replacement.isShown() &&
+                        replacement.getHeight() <= 110 * bar.getResources().getDisplayMetrics().density)
+                    conceal(bar,replacement);
+            } else if (view.getVisibility() == View.VISIBLE) view.setVisibility(View.INVISIBLE);
+        }
+        public void onViewAttachedToWindow(View v) {}
+        public void onViewDetachedFromWindow(View v) { if (watch == this) restoreAll(); }
+        void close() {
+            if (tree.isAlive()) tree.removeOnGlobalLayoutListener(this);
+            bar.removeOnAttachStateChangeListener(this);
+        }
+    }
 
     static void observe(MediaSession session) {
         if (current.get() != session) current = new WeakReference<>(session);
-        if (dismissed) main.post(() -> {
-            if (current.get() != session || !dismissed) return;
+        if (!dismissed) return;
+        int ticket = generation;
+        main.post(() -> {
+            if (generation != ticket || current.get() != session || !dismissed) return;
             PlaybackState state = session.getController().getPlaybackState();
-            if (state != null && state.getState() == PlaybackState.STATE_PLAYING)
+            if (state == null || state.getState() == PlaybackState.STATE_NONE ||
+                    state.getState() == PlaybackState.STATE_STOPPED ||
+                    state.getState() == PlaybackState.STATE_PAUSED) {
+                acknowledged = true;
+            } else if (state.getState() == PlaybackState.STATE_PLAYING && session.isActive()
+                    && (acknowledged || state.getLastPositionUpdateTime() > requestedAt + 350)) {
                 restoreAll();
+            }
         });
     }
 
     private static void restoreAll() {
+        generation++;
+        if (watch != null) watch.close();
+        watch = null;
         dismissed = false;
         for (View bar : new java.util.ArrayList<>(hidden.keySet())) restore(bar);
     }
@@ -44,17 +91,40 @@ final class MiniDismiss {
         if (footer == null || !footer.isShown() || footer == bar) return;
         MediaSession session = current.get();
         if (session == null) return;
+        if (dismissed) restoreAll();
+        int ticket = ++generation;
+        requestedAt = android.os.SystemClock.elapsedRealtime();
+        acknowledged = false;
+        dismissed = true;
         try {
-            // Dispatch SoundCloud's own onStop, including playback and MediaService cleanup.
             session.getController().getTransportControls().stop();
         } catch (RuntimeException unavailable) {
+            restoreAll();
             return;
         }
-        dismissed = true;
+        conceal(bar,footer);
+        watch = new Watch(bar);
         main.postDelayed(() -> {
-            // Never conceal a player that ignored the stop request.
-            if (dismissed && current.get() == session && session.isActive()) observe(session);
-        }, 1000);
+            if (ticket != generation || !dismissed || current.get() != session) return;
+            PlaybackState state = session.getController().getPlaybackState();
+            if (!session.isActive() || state == null ||
+                    state.getState() == PlaybackState.STATE_STOPPED ||
+                    state.getState() == PlaybackState.STATE_NONE) {
+                acknowledged = true;
+                return;
+            }
+            if (state.getState() == PlaybackState.STATE_PAUSED) {
+                acknowledged = true;
+                try { session.getController().getTransportControls().stop(); }
+                catch (RuntimeException ignored) {}
+            } else if (state.getState() == PlaybackState.STATE_PLAYING) {
+                // Never leave ongoing playback without controls.
+                restoreAll();
+            }
+        }, 850);
+    }
+
+    private static void conceal(View bar, View footer) {
         float dp = bar.getResources().getDisplayMetrics().density;
         while (footer.getParent() instanceof View) {
             View parent = (View) footer.getParent();

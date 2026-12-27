@@ -200,7 +200,7 @@ public final class PatchMenu {
                         c.startActivity(Intent.makeRestartActivityTask(launch.getComponent()));
                 }));
     }
-    private static void toggle(LinearLayout list, String key, String text) {
+    private static Switch switchRow(LinearLayout list, String text, boolean checked) {
         Context c = list.getContext();
         Switch s = new Switch(c);
         s.setBackground(press());
@@ -209,45 +209,47 @@ public final class PatchMenu {
         s.setTextSize(16);
         s.setPadding(dp(c,20),dp(c,14),dp(c,20),dp(c,14));
         s.setSwitchPadding(dp(c,12));
-        s.setChecked(enabled(key));
+        s.setChecked(checked);
         s.setThumbTintList(new android.content.res.ColorStateList(
             new int[][]{{android.R.attr.state_checked},{}},new int[]{accent(c)!=0 ? accent(c) : 0xffff5500,0xff999999}));
+        list.addView(s,-1,-2);
+        return s;
+    }
+    private static void toggle(LinearLayout list, String key, String text, View... dependents) {
+        Context c = list.getContext();
+        Switch s = switchRow(list,text,enabled(key));
+        for (View v : dependents) setAvailable(v,s.isChecked());
         s.setOnCheckedChangeListener((button,on) -> {
             if (key.startsWith("cover")) MorphePrefs.putBoolean(key,on);
             else prefs.edit().putBoolean(key,on).apply();
+            for (View v : dependents) setAvailable(v,on);
             restart(c);
         });
-        list.addView(s,-1,-2);
     }
-    private static void picker(LinearLayout list, String key, String heading, Map<String,String> map) {
+    private static void setAvailable(View v, boolean enabled) {
+        v.setEnabled(enabled);
+        v.setClickable(enabled);
+        v.setAlpha(enabled ? 1f : .38f);
+    }
+    private static void hiddenItems(LinearLayout list, String key, Map<String,String> items) {
         Context c = list.getContext();
-        TextView button = row(c, heading);
-        button.setOnClickListener(v -> {
-            ArrayList<String> keys = new ArrayList<>(map.keySet());
-            if (keys.isEmpty()) {
-                Toast.makeText(c,tr("Open the tab first","Hãy mở thẻ trước"),Toast.LENGTH_SHORT).show();
-                return;
-            }
-            String[] labels = new String[keys.size()];
-            boolean[] selected = new boolean[keys.size()];
-            Set<String> before = hidden(key);
-            for (int i=0; i<keys.size(); i++) {
-                labels[i] = map.get(keys.get(i));
-                selected[i] = before.contains(keys.get(i));
-            }
-            show(dialog(c,heading).setMultiChoiceItems(labels,selected,(d,i,on) -> selected[i]=on)
-                    .setNegativeButton(android.R.string.cancel,null)
-                    .setPositiveButton(tr("Save","Lưu"),(d,i) -> {
-                        Set<String> result = new HashSet<>(before);
-                        for (int j=0; j<keys.size(); j++) {
-                            if (selected[j]) result.add(keys.get(j)); else result.remove(keys.get(j));
-                        }
-                        if (result.equals(before)) return;
-                        prefs.edit().putStringSet(key,result).apply();
-                        restart(c);
-                    }));
-        });
-        list.addView(button,-1,-2);
+        if (items.isEmpty()) {
+            list.addView(row(c,tr("Open the tab first","Hãy mở thẻ trước")));
+            return;
+        }
+        section(list,tr("Turn on to hide an item","Bật công tắc để ẩn mục tương ứng"));
+        for (Map.Entry<String,String> item : items.entrySet()) {
+            String id = item.getKey();
+            Switch control = switchRow(list,item.getValue(),hidden(key).contains(id));
+            control.setOnCheckedChangeListener((button,on) -> {
+                Set<String> next = new HashSet<>(hidden(key));
+                if (on) next.add(id); else next.remove(id);
+                prefs.edit().putStringSet(key,next).apply();
+            });
+        }
+        TextView apply = row(c,tr("Restart to apply changes","Khởi động lại để áp dụng"));
+        apply.setOnClickListener(v -> restart(c));
+        list.addView(apply,-1,-2);
     }
     private static Drawable arrow(Context c, boolean back) {
         int size = dp(c,24);
@@ -422,6 +424,10 @@ public final class PatchMenu {
             case 3: return tr("Playback","Phát nhạc");
             case 4: return tr("Navigation and controls","Điều hướng và điều khiển");
             case 5: return tr("Menus","Trình đơn");
+            case 6: return tr("Hide player menu items","Ẩn mục trong menu trình phát");
+            case 7: return tr("Hide library items","Ẩn mục trong Thư viện");
+            case 8: return tr("Hide settings items","Ẩn mục trong Cài đặt");
+            case 9: return tr("Hide navigation tabs","Ẩn thẻ điều hướng");
             default: return title();
         }
     }
@@ -455,12 +461,12 @@ public final class PatchMenu {
                     list.addView(accents,-1,-2);
                 }
             }
-            if (hasHome()) toggle(list,"home",tr("Show Home title","Hiện tiêu đề Trang chủ"));
             if (hasHome()) {
                 TextView edit = row(c,titleLabel());
                 edit.setMaxLines(2);
                 edit.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 edit.setOnClickListener(v -> editTitle(c,edit));
+                toggle(list,"home",tr("Show Home title","Hiện tiêu đề Trang chủ"),edit);
                 list.addView(edit,-1,-2);
             }
             if (hasGlass() || hasVisualizer()) {
@@ -498,11 +504,19 @@ public final class PatchMenu {
             if (hasCast()) toggle(list,"cast",tr("Hide Cast controls","Ẩn điều khiển truyền phát"));
             if (hasInbox()) toggle(list,"inbox",tr("Hide Inbox toolbar icon","Ẩn Hộp thư trên thanh công cụ"));
             if (hasNotifications()) toggle(list,"notifications",tr("Hide Notifications icon","Ẩn biểu tượng thông báo"));
-            if (hasTabs()) picker(list,NAV,tr("Hide navigation tabs","Ẩn thẻ điều hướng"),tabs);
+            if (hasTabs()) group(list,9);
         } else if (page == 5) {
-            if (hasPlayerMenu()) picker(list,PLAYER,tr("Hide player menu items","Ẩn mục trong menu trình phát"),playerOptions(c));
-            if (hasLibrary()) picker(list,LIB,tr("Hide library items","Ẩn mục trong Thư viện"),library);
-            if (hasSettings()) picker(list,SET,tr("Hide settings items","Ẩn mục trong Cài đặt"),settings);
+            if (hasPlayerMenu()) group(list,6);
+            if (hasLibrary()) group(list,7);
+            if (hasSettings()) group(list,8);
+        } else if (page == 6) {
+            hiddenItems(list,PLAYER,playerOptions(c));
+        } else if (page == 7) {
+            hiddenItems(list,LIB,library);
+        } else if (page == 8) {
+            hiddenItems(list,SET,settings);
+        } else if (page == 9) {
+            hiddenItems(list,NAV,tabs);
         }
         if (list.getChildCount()==0) list.addView(row(c,tr("No configurable patches installed","Chưa cài bản vá có tùy chỉnh")));
         ScrollView scroll = new ScrollView(c);
@@ -540,38 +554,15 @@ public final class PatchMenu {
         choosePalette(c,key,saved,colors,names,accent);
     }
     private static void choosePalette(Context c,String key,int saved,int[] colors,String[] names,boolean accent) {
-        int selected = names.length-1;
-        for (int i=0;i<colors.length;i++) {
-            if (colors[i]==saved) selected=i;
-            if (i>0 && colors[i]!=1) names[i]+=String.format(Locale.ROOT,"   #%06X",colors[i]&0xffffff);
-        }
-        show(dialog(c,accent ? tr("Accent color","Màu nhấn") : tr("Theme","Giao diện"))
-            .setSingleChoiceItems(names,selected,(d,i) -> {
-                d.dismiss();
-                if (i<colors.length) {
-                    if (saved!=colors[i]) saveColor(c,key,colors[i]);
-                    return;
-                }
-                EditText input = new EditText(c);
-                input.setSingleLine();
-                input.setHint("#RRGGBB");
-                input.setTextColor(ink());
-                input.setHintTextColor(0xff888888);
-                if (saved!=0) input.setText(String.format(Locale.ROOT,"#%06X",saved&0xffffff));
-                AlertDialog custom = show(dialog(c,names[i]).setView(input)
-                    .setNegativeButton(android.R.string.cancel,null).setPositiveButton(tr("Save","Lưu"),null));
-                custom.getButton(-1).setOnClickListener(v -> {
-                    String hex = input.getText().toString().trim();
-                    if (!hex.matches("#?[a-fA-F0-9]{6}")) { input.setError("#RRGGBB"); return; }
-                    int color = Color.parseColor(hex.startsWith("#") ? hex : "#"+hex);
-                    if (!accent && Color.luminance(color)>0.18f) {
-                        input.setError(tr("Choose a darker color","Chọn màu tối hơn"));
-                        return;
-                    }
-                    custom.dismiss();
-                    if (saved!=color) saveColor(c,key,color);
-                });
-            }).setNegativeButton(android.R.string.cancel,null));
+        ColorPicker picker = new ColorPicker(c, saved, colors, names, accent, ink(), "vi".equals(locale));
+        AlertDialog d = show(dialog(c,accent ? tr("Accent color","Màu nhấn") : tr("Theme","Giao diện"))
+                .setView(picker).setNegativeButton(android.R.string.cancel,null)
+                .setPositiveButton(tr("Save","Lưu"),null));
+        d.getButton(-1).setOnClickListener(v -> {
+            if (!picker.validateColor()) return;
+            d.dismiss();
+            if (saved != picker.choice) saveColor(c,key,picker.choice);
+        });
     }
     private static void saveColor(Context c,String key,int value) {
         SharedPreferences.Editor edit = prefs.edit();
