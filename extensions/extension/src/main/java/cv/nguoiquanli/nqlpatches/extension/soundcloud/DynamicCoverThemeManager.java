@@ -175,6 +175,7 @@ public final class DynamicCoverThemeManager {
     private static volatile WidgetPaletteExtractor.PaletteColors latestPalette;
 
     private static ValueAnimator activeAnimator;
+    private static WeakReference<ActivityThemeHolder> returningHolder=new WeakReference<>(null);
 
     private DynamicCoverThemeManager() {
     }
@@ -399,6 +400,7 @@ public final class DynamicCoverThemeManager {
     public static void onDialogShow(Dialog dialog) {
         if (dialog == null) return;
         dialog.show();
+        MenuBridge.onDialogShown(dialog);
         if (!enabledCached || !hasActiveTheme) return;
         if (!activeIsDark && !shouldTintLightTheme()) return;
         try {
@@ -801,7 +803,9 @@ public final class DynamicCoverThemeManager {
             }
         }
         if (!enabledCached) return;
-        updateSurface(next.isDark ? next.composeBg : 0);
+        // A resource table swap can rebind the whole screen to the final color.
+        // Keep the current table until the return animation has finished.
+        if (!blocked()) updateSurface(next.isDark ? next.composeBg : 0);
         if (next.isDark) {
             toComposeBg = next.composeBg;
             toComposeSurface = next.composeSurface;
@@ -2295,17 +2299,32 @@ public final class DynamicCoverThemeManager {
         ThemeColors base=new ThemeColors(activeIsDark,false,bg,bg,bg,bg,bg,bg,bg,bg,toComposeAccent,0f);
         Activity host=resumedActivityRef==null?null:resumedActivityRef.get();
         ActivityThemeHolder holder=host==null?null:HOLDERS.get(host);
+        if (holder==null) {
+            // A transient pause can clear resumedActivityRef before the stop callback.
+            for (Activity candidate : HOLDERS.keySet()) {
+                if (candidate!=null && !candidate.isDestroyed() && !candidate.isFinishing()
+                        && candidate.getWindow().getDecorView().isShown() && HOLDERS.get(candidate).needsBase) {
+                    holder=HOLDERS.get(candidate);
+                    host=candidate;
+                    break;
+                }
+            }
+        }
+        if (holder!=null && returningHolder.get()==holder && activeAnimator!=null && activeAnimator.isRunning()) return;
         if (holder==null || !holder.needsBase) {
             if (activeAnimator!=null) activeAnimator.cancel();
             hasActiveTheme=false;
             updateSurface(0);
             return;
         }
+        final ActivityThemeHolder returning=holder;
         holder.transition(host,base);
+        returningHolder=new WeakReference<>(returning);
         activeAnimator.addListener(new android.animation.AnimatorListenerAdapter(){
             @Override public void onAnimationEnd(android.animation.Animator a){
-                if(!blocked() || activeAnimator!=a) return;
-                holder.needsBase=false;
+                if(!blocked() || activeAnimator!=a || returningHolder.get()!=returning) return;
+                returningHolder.clear();
+                returning.needsBase=false;
                 hasActiveTheme=false;
                 updateSurface(0);
             }
@@ -2313,6 +2332,7 @@ public final class DynamicCoverThemeManager {
     }
 
     private static void startAnimator(final ActivityThemeHolder holder, int durationMs) {
+        returningHolder.clear();
         if (activeAnimator != null) {
             activeAnimator.cancel();
             activeAnimator = null;
