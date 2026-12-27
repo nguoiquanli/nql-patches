@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-27T08:58:20",
-  "description": "## SoundCloud\n\n- Use the shared cover color animation for Compose surfaces in Library so the selected transition duration applies instead of jumping to the final color. Start the first transition from the configured background.\n- Show a short “Download started” toast once the audio source is ready, for both Original and converted downloads.\n- Close the track options menu when Download file is tapped, before opening the format picker or starting a preset download.\n- Keep the configured cover color transition when swiping down to dismiss the miniplayer, including when playback stops during the fade.",
-  "download_url": "https://github.com/nguoiquanli/nql-patches/releases/download/v4.2.9/patches-4.2.9.mpp",
+  "created_at": "2026-12-27T16:43:02",
+  "description": "## Facebook\n\n- Ported viewer playback fixes from [FacebookBackgroundPlayback 5.2.4](https://github.com/nguoiquanli/fbbg/releases/tag/2147483647-5.2.4) to the direct APK patch.\n- Improve News Feed playback when opening and closing comments, sharing or viewing options. Compensate for small vertical shifts in short videos during panel transitions.\n- Check the visible page and active player when swiping in either direction to reduce overlapping audio and unintended pauses. Keep the existing Facebook seek icons.\n\n## SoundCloud\n\n- Added **Screen transitions** under **Interface**. Enabled by default and selectable only when patching.\n- Slide and fade between Home, Feed, Search and Library according to tab direction. Use short forward and back transitions for supported detail pages.\n- Respect disabled Android animations and avoid adding motion to the player, bottom sheets, dialogs and views already running their own animation.",
+  "download_url": "https://github.com/nguoiquanli/nql-patches/releases/download/v4.3.0/patches-4.3.0.mpp",
   "signature_download_url": "",
   "public_key": "1nxcpGWYS4WCsaHCcKTuMRZgHMDb7nFHyYU2GF5vEC8=",
-  "version": "4.2.9"
+  "version": "4.3.0"
 }
