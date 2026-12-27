@@ -1,5 +1,6 @@
 package cv.nguoiquanli.nqlpatches.extension.soundcloud.audio;
 
+import cv.nguoiquanli.nqlpatches.extension.soundcloud.MorpheSettingsMenu;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
@@ -29,7 +30,7 @@ final class EqualizerGraphView extends View {
 
     private static final float MIN_DB = -12f;
     private static final float MAX_DB = 12f;
-    private static final int ACCENT = 0xFFFF6214;
+    private final int ACCENT;
     private static final int BANDS = AudioSettingsSnapshot.NUM_BANDS;
 
     private final float density;
@@ -118,6 +119,7 @@ final class EqualizerGraphView extends View {
 
     EqualizerGraphView(Context context, boolean dark) {
         super(context);
+        ACCENT = MorpheSettingsMenu.resolveAccentColor(context);
         this.dbUnit = PatchStrings.get(context, "morphe_audio_db_unit", "dB");
         String k = PatchStrings.get(context, "morphe_audio_k_suffix", "k");
         this.freqLabels = new String[]{
@@ -143,7 +145,7 @@ final class EqualizerGraphView extends View {
         fftFillPaint.setStyle(Paint.Style.FILL);
         fftStrokePaint.setStyle(Paint.Style.STROKE);
         fftStrokePaint.setStrokeWidth(1.4f * density);
-        fftStrokePaint.setColor(0x88FF7A33);
+        fftStrokePaint.setColor(((ACCENT & 0xffffff) | 0x88000000));
 
         eqCurvePaint.setStyle(Paint.Style.STROKE);
         eqCurvePaint.setStrokeWidth(1.6f * density);
@@ -158,7 +160,7 @@ final class EqualizerGraphView extends View {
         activeTrackPaint.setColor(ACCENT);
 
         thumbGlowPaint.setStyle(Paint.Style.FILL);
-        thumbGlowPaint.setColor(0x36FF6214);
+        thumbGlowPaint.setColor(((ACCENT & 0xffffff) | 0x36000000));
 
         thumbOuterPaint.setStyle(Paint.Style.FILL);
         thumbOuterPaint.setColor(ACCENT);
@@ -264,7 +266,7 @@ final class EqualizerGraphView extends View {
 
         fftFillPaint.setShader(new LinearGradient(
                 0f, plotTop, 0f, plotBottom,
-                new int[]{0x58FF6214, 0x26FF7A33, 0x06FF6214},
+                new int[]{((ACCENT & 0xffffff) | 0x58000000), ((ACCENT & 0xffffff) | 0x26000000), ((ACCENT & 0xffffff) | 0x06000000)},
                 new float[]{0f, 0.55f, 1f},
                 Shader.TileMode.CLAMP
         ));

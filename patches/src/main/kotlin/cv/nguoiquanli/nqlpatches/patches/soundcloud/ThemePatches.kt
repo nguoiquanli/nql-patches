@@ -711,6 +711,23 @@ val soundCloudSettingsPatch = bytecodePatch(
         methodsOf("settings/main/components/SubscriptionRowKt").filter { m ->
             m.returnType == "V" && m.parameterTypes.any { it.toString().endsWith("/Composer;") }
         }.forEach { it.guard("invoke-static {}, $OPTIONS->hideSubscription()Z") }
+        // Some releases inline resource IDs or move individual rows into Compose lambdas.
+        // PatchMenu resolves only names present in the installed resources.
+        keys.addAll(listOf(
+            "settings_transfer_your_library_title", "settings_account", "settings_upload",
+            "more_go_to_insights", "settings_basic_settings", "social_settings", "inbox_title",
+            "settings_notifications", "settings_streaming_quality", "settings_offline_listening",
+            "settings_widgets", "settings_privacy", "settings_analytics", "settings_communications",
+            "settings_advertising", "more_report_bug", "more_help_center", "more_legal",
+            "settings_troubleshooting", "more_sign_out"
+        ))
+        methodsOf("ui/components/compose/buttons/ButtonKt").filter { m ->
+            m.parameterTypes.firstOrNull()?.toString() == "Ljava/lang/String;" &&
+                m.parameterTypes.any { it.toString().endsWith("/Composer;") } &&
+                m.returnType == "V" && m.accessFlags and 8 != 0 &&
+                (m.implementation?.registerCount ?: 0).toLong() >
+                    m.parameterTypes.sumOf { if (it.toString() in listOf("J", "D")) 2L else 1L }
+        }.forEach { it.guard("invoke-static/range {p0 .. p0}, $OPTIONS->hideRow(Ljava/lang/String;)Z") }
         keys.removeAll(setOf("display_force_ad_testing", "force_ad_testing", "settings_dev_drawer"))
         installSoundCloudOption("Settings", keys)
     }
@@ -727,4 +744,15 @@ val soundCloudTabsPatch = bytecodePatch(
     execute {
         installSoundCloudOption("Tabs")
     }
+}
+
+val swipeToHideMiniPlayerPatch = bytecodePatch(
+    name = "Swipe down to hide miniplayer",
+    description = "Swipe down to hide the miniplayer without stopping playback. Swipe up from navigation to restore it.",
+    default = true,
+) {
+    compatibleWith(soundcloud)
+    category(INTERFACE)
+    dependsOn(soundCloudMenuPatch)
+    execute { installSoundCloudOption("Dismiss") }
 }

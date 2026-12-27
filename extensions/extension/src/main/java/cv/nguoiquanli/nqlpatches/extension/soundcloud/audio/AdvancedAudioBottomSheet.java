@@ -1,5 +1,6 @@
 package cv.nguoiquanli.nqlpatches.extension.soundcloud.audio;
 
+import cv.nguoiquanli.nqlpatches.extension.soundcloud.MorpheSettingsMenu;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
@@ -54,8 +55,8 @@ import cv.nguoiquanli.nqlpatches.extension.soundcloud.PatchStrings;
  */
 final class AdvancedAudioBottomSheet {
 
-    private static final int ACCENT = 0xFFFF6214;
-    private static final int ACCENT_TEXT = 0xFFFF7A33;
+    private final int ACCENT;
+    private final int ACCENT_TEXT;
     private static WeakReference<Dialog> currentDialog = new WeakReference<>(null);
 
     static void show(Activity activity) {
@@ -173,14 +174,17 @@ final class AdvancedAudioBottomSheet {
         this.activity = activity;
         this.app = activity.getApplicationContext();
         PatchStrings.init(activity);
-        this.dark = isDarkTheme(activity);
+        this.dark = MorpheSettingsMenu.isDarkTheme(activity);
+        ACCENT = MorpheSettingsMenu.resolveAccentColor(activity);
+        ACCENT_TEXT = ACCENT;
         this.density = activity.getResources().getDisplayMetrics().density;
 
-        this.bgSurface = dark ? 0xFF000000 : 0xFFF7F7FA;
-        this.bgCard = dark ? 0xFF0B0B0E : 0xFFFFFFFF;
-        this.cardStroke = dark ? 0xFF1A1A20 : 0x14000000;
-        this.bgButton = dark ? 0xFF16161B : 0xFFE9E9EF;
-        this.btnStroke = dark ? 0xFF282830 : 0x16000000;
+        this.bgSurface = MorpheSettingsMenu.resolveSurfaceBg(activity, dark);
+        this.bgCard = MorpheSettingsMenu.resolveCardBg(bgSurface, dark);
+        int ink = dark ? Color.WHITE : Color.BLACK;
+        this.cardStroke = blendArgb(bgCard, ink, .07f);
+        this.bgButton = blendArgb(bgCard, ink, .06f);
+        this.btnStroke = blendArgb(bgButton, ink, .09f);
         this.textPrimary = dark ? 0xFFFFFFFF : 0xFF16161A;
         this.textSecondary = dark ? 0x9EFFFFFF : 0x9916161A;
 
@@ -393,7 +397,7 @@ final class AdvancedAudioBottomSheet {
 
         bar.addView(new View(activity), new LinearLayout.LayoutParams(0, 1, 1f));
 
-        CircleVectorButton globalBtn = new CircleVectorButton(activity, true, Color.WHITE, ACCENT, 0xFFFF8844);
+        CircleVectorButton globalBtn = new CircleVectorButton(activity, true, Color.WHITE, ACCENT, blendArgb(ACCENT, Color.WHITE, .2f));
         globalBtn.setContentDescription("Apply globally");
         globalBtn.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -425,9 +429,9 @@ final class AdvancedAudioBottomSheet {
 
         tabIndicator = new View(activity);
         GradientDrawable indBg = new GradientDrawable();
-        indBg.setColor(dark ? 0xFF1A1411 : 0x1CFF6214);
+        indBg.setColor(blendArgb(bgCard, ACCENT, .12f));
         indBg.setCornerRadius(dp(18));
-        indBg.setStroke(dp(1), 0xB8FF6214);
+        indBg.setStroke(dp(1), ((ACCENT & 0xffffff) | 0xB8000000));
         tabIndicator.setBackground(indBg);
         tabPillInner.addView(tabIndicator, new FrameLayout.LayoutParams(dp(90), dp(34)));
 
@@ -612,8 +616,8 @@ final class AdvancedAudioBottomSheet {
         banner.setSingleLine(true);
         banner.setEllipsize(android.text.TextUtils.TruncateAt.END);
         banner.setPadding(dp(12), dp(8), dp(12), dp(8));
-        GradientDrawable bg = rounded(dark ? 0xFF1A1411 : 0x1CFF6214, 12);
-        bg.setStroke(dp(1), 0xB8FF6214);
+        GradientDrawable bg = rounded(blendArgb(bgCard, ACCENT, .12f), 12);
+        bg.setStroke(dp(1), ((ACCENT & 0xffffff) | 0xB8000000));
         banner.setBackground(bg);
         col.addView(banner, cardParams());
     }
@@ -707,7 +711,7 @@ final class AdvancedAudioBottomSheet {
 
         TextView resetEqBtn = makeText(s("morphe_audio_flat_btn", "Flat"), 12, ACCENT_TEXT, true);
         resetEqBtn.setPadding(dp(12), dp(6), dp(12), dp(6));
-        resetEqBtn.setBackground(rounded(dark ? 0xFF1A1411 : 0x18FF6214, 12));
+        resetEqBtn.setBackground(rounded(blendArgb(bgCard, ACCENT, .12f), 12));
         resetEqBtn.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             AudioSettingsSnapshot.Builder b = getEditingSettings().toBuilder();
@@ -1362,8 +1366,8 @@ abCard.addView(abLoopOnlyRow);
     private void refreshHeaderStatus() {
         boolean hasTrack = AudioProfileStore.hasProfileForTrack(
                 isRemoteTrack ? targetUrnStr : AudioProfileStore.getCurrentTrackUrn());
-        GradientDrawable saveBg = rounded(hasTrack ? (dark ? 0xFF1A1411 : 0x1CFF6214) : bgButton, 18);
-        saveBg.setStroke(dp(1), hasTrack ? 0xB8FF6214 : btnStroke);
+        GradientDrawable saveBg = rounded(hasTrack ? (blendArgb(bgCard, ACCENT, .12f)) : bgButton, 18);
+        saveBg.setStroke(dp(1), hasTrack ? ((ACCENT & 0xffffff) | 0xB8000000) : btnStroke);
         saveTrackButton.setBackground(saveBg);
         saveTrackButton.setTextColor(hasTrack ? ACCENT_TEXT : textPrimary);
         if (abHoldButton != null) {
@@ -1373,8 +1377,8 @@ abCard.addView(abLoopOnlyRow);
 
     private void refreshLinkButton(boolean linked) {
         linkButton.setText(linked ? linkedLabel : unlinkedLabel);
-        GradientDrawable bg = rounded(linked ? (dark ? 0xFF1A1411 : 0x1CFF6214) : bgButton, 16);
-        bg.setStroke(dp(1), linked ? 0xB8FF6214 : btnStroke);
+        GradientDrawable bg = rounded(linked ? (blendArgb(bgCard, ACCENT, .12f)) : bgButton, 16);
+        bg.setStroke(dp(1), linked ? ((ACCENT & 0xffffff) | 0xB8000000) : btnStroke);
         linkButton.setBackground(bg);
         linkButton.setTextColor(linked ? ACCENT_TEXT : textPrimary);
     }
@@ -1985,7 +1989,7 @@ abCard.addView(abLoopOnlyRow);
         Switch sw = new Switch(activity);
         int[][] states = {{android.R.attr.state_checked}, {}};
         sw.setThumbTintList(new ColorStateList(states, new int[]{ACCENT, dark ? 0xFFBBBBCC : 0xFFFFFFFF}));
-        sw.setTrackTintList(new ColorStateList(states, new int[]{0x77FF6214, dark ? 0x33FFFFFF : 0x33000000}));
+        sw.setTrackTintList(new ColorStateList(states, new int[]{((ACCENT & 0xffffff) | 0x77000000), dark ? 0x33FFFFFF : 0x33000000}));
         return sw;
     }
 
@@ -2153,13 +2157,13 @@ abCard.addView(abLoopOnlyRow);
             abPointAChip.setText("A  " + (s.abPointAMs >= 0L ? formatAbTime(s.abPointAMs) : "--:--.--"));
             abPointBChip.setText("B  " + (s.abPointBMs >= 0L ? formatAbTime(s.abPointBMs) : "--:--.--"));
 
-            GradientDrawable bgA = rounded(s.abPointAMs >= 0L ? (dark ? 0xFF1A1411 : 0x1CFF6214) : bgButton, 12);
-            bgA.setStroke(dp(1), s.abPointAMs >= 0L ? 0xB8FF6214 : btnStroke);
+            GradientDrawable bgA = rounded(s.abPointAMs >= 0L ? (blendArgb(bgCard, ACCENT, .12f)) : bgButton, 12);
+            bgA.setStroke(dp(1), s.abPointAMs >= 0L ? ((ACCENT & 0xffffff) | 0xB8000000) : btnStroke);
             abPointAChip.setBackground(bgA);
             abPointAChip.setTextColor(s.abPointAMs >= 0L ? ACCENT_TEXT : textPrimary);
 
-            GradientDrawable bgB = rounded(s.abPointBMs >= 0L ? (dark ? 0xFF1A1411 : 0x1CFF6214) : bgButton, 12);
-            bgB.setStroke(dp(1), s.abPointBMs >= 0L ? 0xB8FF6214 : btnStroke);
+            GradientDrawable bgB = rounded(s.abPointBMs >= 0L ? (blendArgb(bgCard, ACCENT, .12f)) : bgButton, 12);
+            bgB.setStroke(dp(1), s.abPointBMs >= 0L ? ((ACCENT & 0xffffff) | 0xB8000000) : btnStroke);
             abPointBChip.setBackground(bgB);
             abPointBChip.setTextColor(s.abPointBMs >= 0L ? ACCENT_TEXT : textPrimary);
 
@@ -2244,7 +2248,7 @@ abCard.addView(abLoopOnlyRow);
         dlg.setOnShowListener(di -> {
             styleAlertButtons(dlg);
             if (dark && dlg.getButton(AlertDialog.BUTTON_NEUTRAL) != null) {
-                dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setTextColor(0xFFFF7A33);
+                dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setTextColor(((ACCENT & 0xffffff) | 0xFF000000));
             }
         });
         dlg.show();
@@ -2466,8 +2470,8 @@ abCard.addView(abLoopOnlyRow);
     }
 
     private void styleExportChip(TextView chip, boolean selected) {
-        GradientDrawable bg = rounded(selected ? (dark ? 0xFF1A1411 : 0x1CFF6214) : bgButton, 12);
-        bg.setStroke(dp(1), selected ? 0xB8FF6214 : btnStroke);
+        GradientDrawable bg = rounded(selected ? (blendArgb(bgCard, ACCENT, .12f)) : bgButton, 12);
+        bg.setStroke(dp(1), selected ? ((ACCENT & 0xffffff) | 0xB8000000) : btnStroke);
         chip.setBackground(bg);
         chip.setTextColor(selected ? ACCENT_TEXT : textPrimary);
     }

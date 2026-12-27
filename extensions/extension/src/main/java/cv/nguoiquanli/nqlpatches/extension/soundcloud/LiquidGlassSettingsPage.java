@@ -300,7 +300,7 @@ final class LiquidGlassSettingsPage {
                 s("morphe_lg_hide_follow_sub", "More room for track title on the mini-player"),
                 lg.miniHideFollow,
                 on -> MorphePrefs.putBoolean(LiquidGlassConfig.K_MINI_HIDE_FOLLOW, on), true);
-        host.addSwitchRow(miniCard, LiquidGlassConfig.K_MINI_SWIPE_NEXT,
+        if (!PatchMenu.dismissEnabled()) host.addSwitchRow(miniCard, LiquidGlassConfig.K_MINI_SWIPE_NEXT,
                 s("morphe_lg_swipe_next", "Swipe down: Play next"),
                 s("morphe_lg_swipe_next_sub", "Pull mini-player down to queue the track next"),
                 lg.miniSwipeNext,
@@ -364,7 +364,7 @@ final class LiquidGlassSettingsPage {
         host.setSwitchSilent(LiquidGlassConfig.K_SHOW_PLUS_CHIP, lg.showPlusChip);
         host.setSwitchSilent(LiquidGlassConfig.K_LENS_HIGHLIGHT, lg.lensHighlight);
         host.setSwitchSilent(LiquidGlassConfig.K_MINI_HIDE_FOLLOW, lg.miniHideFollow);
-        host.setSwitchSilent(LiquidGlassConfig.K_MINI_SWIPE_NEXT, lg.miniSwipeNext);
+        if (!PatchMenu.dismissEnabled()) host.setSwitchSilent(LiquidGlassConfig.K_MINI_SWIPE_NEXT, lg.miniSwipeNext);
         host.setSwitchSilent(LiquidGlassConfig.K_MINI_LONG_PRESS, lg.miniLongPressMenu);
         host.setSwitchSilent(LiquidGlassConfig.K_MINI_PULL_GLOW, lg.miniPullGlow);
         host.setSwitchSilent(LiquidGlassConfig.K_PLAY_RING_GLOW, lg.playRingGlow);

@@ -24,6 +24,8 @@ public final class PatchMenu {
     private static boolean night;
 
     // Each selected bytecode patch enables its own capability in the merged extension.
+    public static boolean hasDismiss() { return false; }
+    static boolean dismissEnabled() { return hasDismiss() && enabled("dismissMini"); }
     public static boolean hasCast() { return false; }
     public static boolean hasInbox() { return false; }
     public static boolean hasNotifications() { return false; }
@@ -71,7 +73,11 @@ public final class PatchMenu {
         locale = language;
         library.clear();
         settings.clear();
-        if (hasSettings()) load(c, settings, keysSettings());
+        if (hasSettings()) {
+            load(c, settings, keysSettings());
+            if (!settings.containsKey("more_sign_out"))
+                settings.put("more_sign_out", label(c,"settings_sign_out",tr("Sign out","Đăng xuất")));
+        }
         if (hasLibrary()) {
             load(c, library, keysLibrary());
             load(c, library, TRANSFER + "," + HISTORY);
@@ -95,6 +101,9 @@ public final class PatchMenu {
     // The same ActionListItem composable is used in unrelated screens.
     public static boolean hideRow(String text) {
         if (text == null || prefs == null || (!hasSettings() && !hasLibrary())) return false;
+        text = text.trim();
+        String signOut = settings.get("more_sign_out");
+        if (text.equalsIgnoreCase(signOut)) text = signOut;
         boolean inSettings = settings.containsValue(text), inLibrary = library.containsValue(text);
         if (!inSettings && !inLibrary) return false;
         if (hidden(SET).isEmpty() && hidden(LIB).isEmpty()) return false;
@@ -272,7 +281,8 @@ public final class PatchMenu {
             Context c = this;
             init(c);
             night = getIntent().getBooleanExtra("night",true);
-            setTitle(title());
+            int page = getIntent().getIntExtra("page",0);
+            setTitle(groupTitle(page));
             LinearLayout screen = new LinearLayout(c);
             screen.setOrientation(LinearLayout.VERTICAL);
             screen.setBackgroundColor(background());
@@ -281,10 +291,10 @@ public final class PatchMenu {
             toolbar.setNavigationIcon(arrow(c,true));
             toolbar.setNavigationContentDescription(tr("Back","Quay lại"));
             toolbar.setNavigationOnClickListener(v -> finish());
-            toolbar.setTitle(title());
+            toolbar.setTitle(groupTitle(page));
             toolbar.setTitleTextColor(ink());
             screen.addView(toolbar,-1,dp(c,56));
-            screen.addView(options(c),new LinearLayout.LayoutParams(-1,0,1));
+            screen.addView(options(c,page),new LinearLayout.LayoutParams(-1,0,1));
             setContentView(screen);
         }
     }
@@ -402,71 +412,95 @@ public final class PatchMenu {
         });
         list.addView(entry,-1,-2);
     }
-    private static View options(Context c) {
-        init(c);
+    private static String groupTitle(int page) {
+        switch (page) {
+            case 1: return tr("Appearance","Giao diện");
+            case 2: return tr("Dynamic cover theme","Màu theo ảnh bìa");
+            case 3: return tr("Playback","Phát nhạc");
+            case 4: return tr("Navigation and controls","Điều hướng và điều khiển");
+            case 5: return tr("Menus","Trình đơn");
+            default: return title();
+        }
+    }
+
+    private static void group(LinearLayout list, int page) {
+        Context c = list.getContext();
+        TextView item = row(c, groupTitle(page));
+        item.setCompoundDrawablesRelativeWithIntrinsicBounds(null,null,arrow(c,false),null);
+        item.setOnClickListener(v -> c.startActivity(new Intent(c, OptionsActivity.class)
+                .putExtra("page",page).putExtra("language",locale).putExtra("night",night)));
+        list.addView(item,-1,-2);
+    }
+
+    private static View options(Context c, int page) {
         LinearLayout list = new LinearLayout(c);
         list.setOrientation(LinearLayout.VERTICAL);
-        if (hasTheme() || hasHome() || hasGlass() || hasVisualizer())
-            section(list,tr("Appearance","Giao diện"));
-        if (hasTheme()) {
-            TextView theme = row(c,tr("Theme","Giao diện"));
-            theme.setOnClickListener(v -> palette(c,false));
-            list.addView(theme,-1,-2);
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                TextView accents=row(c,tr("Accent color","Màu nhấn"));
-                accents.setOnClickListener(v -> palette(c,true));
-                list.addView(accents,-1,-2);
+        if (page == 0) {
+            if (hasTheme() || hasHome() || hasGlass() || hasVisualizer()) group(list,1);
+            if (hasCover()) group(list,2);
+            if (hasAudio() || hasDismiss()) group(list,3);
+            if (hasCast() || hasInbox() || hasNotifications() || hasTabs()) group(list,4);
+            if (hasPlayerMenu() || hasLibrary() || hasSettings()) group(list,5);
+        } else if (page == 1) {
+            if (hasTheme()) {
+                TextView theme = row(c,tr("Theme","Giao diện"));
+                theme.setOnClickListener(v -> palette(c,false));
+                list.addView(theme,-1,-2);
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    TextView accents=row(c,tr("Accent color","Màu nhấn"));
+                    accents.setOnClickListener(v -> palette(c,true));
+                    list.addView(accents,-1,-2);
+                }
             }
+            if (hasHome()) toggle(list,"home",tr("Show Home title","Hiện tiêu đề Trang chủ"));
+            if (hasHome()) {
+                TextView edit = row(c,titleLabel());
+                edit.setMaxLines(2);
+                edit.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                edit.setOnClickListener(v -> editTitle(c,edit));
+                list.addView(edit,-1,-2);
+            }
+            if (hasGlass() || hasVisualizer()) {
+                TextView more = row(c, hasGlass() && hasVisualizer() ?
+                    tr("Liquid Glass & audio visualizer","Liquid Glass và phổ âm thanh") :
+                    hasGlass() ? "Liquid Glass" : tr("Audio visualizer","Phổ âm thanh"));
+                more.setCompoundDrawablesRelativeWithIntrinsicBounds(null,null,arrow(c,false),null);
+                more.setCompoundDrawablePadding(dp(c,12));
+                more.setOnClickListener(v -> {
+                    Activity host = MorpheSettingsMenu.findActivity(c);
+                    if (host != null) MorpheSettingsDialog.show(host);
+                });
+                list.addView(more,-1,-2);
+            }
+        } else if (page == 2) {
+            if (hasCover()) {
+                toggle(list,"cover",tr("Use cover colors","Dùng màu ảnh bìa"));
+                choose(list,"cover_style",tr("Gradient","Chuyển sắc"),
+                    new String[]{"full","amoled","subtle"},new String[]{tr("Full","Toàn phần"),"AMOLED",tr("Subtle","Nhẹ")});
+                choose(list,"cover_duration",tr("Transition","Thời gian chuyển màu"),
+                    new String[]{"650","300","1000"},new String[]{"650 ms","300 ms","1000 ms"});
+                toggle(list,"cover_light",tr("Tint light mode","Áp dụng cho giao diện sáng"));
+                toggle(list,"cover_wait",tr("Wait for playback","Chờ bắt đầu phát"));
+            }
+        } else if (page == 3) {
+            if (hasAudio()) {
+                TextView audio = row(c,tr("Advanced audio settings","Cài đặt âm thanh nâng cao"));
+                audio.setCompoundDrawablesRelativeWithIntrinsicBounds(null,null,arrow(c,false),null);
+                audio.setOnClickListener(v -> cv.nguoiquanli.nqlpatches.extension.soundcloud.audio.PlaybackBridge
+                        .showSettings(MorpheSettingsMenu.findActivity(c)));
+                list.addView(audio,-1,-2);
+            }
+            if (hasDismiss()) toggle(list,"dismissMini",tr("Swipe down to hide miniplayer · Swipe up on navigation to restore","Vuốt xuống để ẩn thanh phát nhạc · Vuốt lên từ thanh điều hướng để hiện lại"));
+        } else if (page == 4) {
+            if (hasCast()) toggle(list,"cast",tr("Hide Cast controls","Ẩn điều khiển truyền phát"));
+            if (hasInbox()) toggle(list,"inbox",tr("Hide Inbox toolbar icon","Ẩn Hộp thư trên thanh công cụ"));
+            if (hasNotifications()) toggle(list,"notifications",tr("Hide Notifications icon","Ẩn biểu tượng thông báo"));
+            if (hasTabs()) picker(list,NAV,tr("Hide navigation tabs","Ẩn thẻ điều hướng"),tabs);
+        } else if (page == 5) {
+            if (hasPlayerMenu()) picker(list,PLAYER,tr("Hide player menu items","Ẩn mục trong menu trình phát"),playerOptions(c));
+            if (hasLibrary()) picker(list,LIB,tr("Hide library items","Ẩn mục trong Thư viện"),library);
+            if (hasSettings()) picker(list,SET,tr("Hide settings items","Ẩn mục trong Cài đặt"),settings);
         }
-        if (hasHome()) toggle(list,"home",tr("Show Home title","Hiện tiêu đề Trang chủ"));
-        if (hasHome()) {
-            TextView edit = row(c,titleLabel());
-            edit.setMaxLines(2);
-            edit.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            edit.setOnClickListener(v -> editTitle(c,edit));
-            list.addView(edit,-1,-2);
-        }
-        if (hasGlass() || hasVisualizer()) {
-            TextView more = row(c, hasGlass() && hasVisualizer() ?
-                tr("Liquid Glass & audio visualizer","Liquid Glass và phổ âm thanh") :
-                hasGlass() ? "Liquid Glass" : tr("Audio visualizer","Phổ âm thanh"));
-            more.setCompoundDrawablesRelativeWithIntrinsicBounds(null,null,arrow(c,false),null);
-            more.setCompoundDrawablePadding(dp(c,12));
-            more.setOnClickListener(v -> {
-                Activity host = MorpheSettingsMenu.findActivity(c);
-                if (host != null) MorpheSettingsDialog.show(host);
-            });
-            list.addView(more,-1,-2);
-        }
-        if (hasCover()) {
-            section(list,tr("Dynamic cover theme","Màu theo ảnh bìa"));
-            toggle(list,"cover",tr("Use cover colors","Dùng màu ảnh bìa"));
-            choose(list,"cover_style",tr("Gradient","Chuyển sắc"),
-                new String[]{"full","amoled","subtle"},new String[]{tr("Full","Toàn phần"),"AMOLED",tr("Subtle","Nhẹ")});
-            choose(list,"cover_duration",tr("Transition","Thời gian chuyển màu"),
-                new String[]{"650","300","1000"},new String[]{"650 ms","300 ms","1000 ms"});
-            toggle(list,"cover_light",tr("Tint light mode","Áp dụng cho giao diện sáng"));
-            toggle(list,"cover_wait",tr("Wait for playback","Chờ bắt đầu phát"));
-        }
-        if (hasAudio()) {
-            section(list,tr("Playback","Phát nhạc"));
-            TextView audio = row(c,tr("Advanced audio settings","Cài đặt âm thanh nâng cao"));
-            audio.setCompoundDrawablesRelativeWithIntrinsicBounds(null,null,arrow(c,false),null);
-            audio.setOnClickListener(v -> cv.nguoiquanli.nqlpatches.extension.soundcloud.audio.PlaybackBridge
-                    .showSettings(MorpheSettingsMenu.findActivity(c)));
-            list.addView(audio,-1,-2);
-        }
-        if (hasCast() || hasInbox() || hasNotifications() || hasTabs())
-            section(list,tr("Navigation and controls","Điều hướng và điều khiển"));
-        if (hasCast()) toggle(list,"cast",tr("Hide Cast controls","Ẩn điều khiển truyền phát"));
-        if (hasInbox()) toggle(list,"inbox",tr("Hide Inbox toolbar icon","Ẩn Hộp thư trên thanh công cụ"));
-        if (hasNotifications()) toggle(list,"notifications",tr("Hide Notifications icon","Ẩn biểu tượng thông báo"));
-        if (hasTabs()) picker(list,NAV,tr("Hide navigation tabs","Ẩn thẻ điều hướng"),tabs);
-        if (hasPlayerMenu() || hasLibrary() || hasSettings())
-            section(list,tr("Menus","Trình đơn"));
-        if (hasPlayerMenu()) picker(list,PLAYER,tr("Hide player menu items","Ẩn mục trong menu trình phát"),playerOptions(c));
-        if (hasLibrary()) picker(list,LIB,tr("Hide library items","Ẩn mục trong Thư viện"),library);
-        if (hasSettings()) picker(list,SET,tr("Hide settings items","Ẩn mục trong Cài đặt"),settings);
         if (list.getChildCount()==0) list.addView(row(c,tr("No configurable patches installed","Chưa cài bản vá có tùy chỉnh")));
         ScrollView scroll = new ScrollView(c);
         scroll.addView(list);
@@ -743,6 +777,7 @@ public final class PatchMenu {
         if (!bars.add(v)) return;
         init(v.getContext());
         v.post(() -> {
+            if (dismissEnabled()) MiniDismiss.install(v);
             if (hasTabs()) {
                 scanTabs(v);
                 v.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob) -> scanTabs(view));

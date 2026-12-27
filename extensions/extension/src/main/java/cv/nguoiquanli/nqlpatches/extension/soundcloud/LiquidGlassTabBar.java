@@ -1565,7 +1565,7 @@ public final class LiquidGlassTabBar {
                         page.animate().scaleX(1f).scaleY(1f).setDuration(120L).start();
                     }
                     if (dy > 0f && dy > Math.abs(dx) * 1.25f) {
-                        if (!LiquidGlassConfig.get().miniSwipeNext) {
+                        if (!PatchMenu.dismissEnabled() && !LiquidGlassConfig.get().miniSwipeNext) {
                             miniMode = MINI_MODE_PASSED;
                             return false;
                         }
@@ -1622,6 +1622,11 @@ public final class LiquidGlassTabBar {
 
                 if (mode == MINI_MODE_SWIPE_DOWN) {
                     if (action == MotionEvent.ACTION_UP && crossed) {
+                        if (PatchMenu.dismissEnabled()) {
+                            resetMiniTransform(page);
+                            MiniDismiss.hide(bar, miniPlayerPill);
+                            return true;
+                        }
                         Object qm = QUEUE_MANAGER_REF.get();
                         boolean added = false;
                         try { added = qm != null && enqueueCurrentTrackNext(qm); }
@@ -2118,6 +2123,10 @@ public final class LiquidGlassTabBar {
             if (directBarCapture) {
                 bar.getLocationOnScreen(tmpLoc);
                 int action = ev.getActionMasked();
+                if (action == MotionEvent.ACTION_UP && PatchMenu.dismissEnabled()
+                        && downY - (ev.getRawY() - tmpLoc[1]) > Math.max(dpf(28f),
+                                1.3f * Math.abs(ev.getRawX() - tmpLoc[0] - downX))
+                        && MiniDismiss.restore(bar)) action = MotionEvent.ACTION_CANCEL;
                 handleDirectBarTouch(action, ev.getRawX() - tmpLoc[0], ev.getRawY() - tmpLoc[1]);
                 if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) directBarCapture = false;
                 return true;

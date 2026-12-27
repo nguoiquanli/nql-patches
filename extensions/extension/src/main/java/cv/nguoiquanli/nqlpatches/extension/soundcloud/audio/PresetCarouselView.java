@@ -1,5 +1,6 @@
 package cv.nguoiquanli.nqlpatches.extension.soundcloud.audio;
 
+import cv.nguoiquanli.nqlpatches.extension.soundcloud.MorpheSettingsMenu;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -40,8 +41,8 @@ final class PresetCarouselView extends LinearLayout {
         void onAddPresetRequested();
     }
 
-    private static final int ACCENT = 0xFFFF6214;
-    private static final int ACCENT_TEXT = 0xFFFF7A33;
+    private final int ACCENT;
+    private final int ACCENT_TEXT;
     private static final int COPIES = 9;
     private static final int MID_COPY = COPIES / 2;
 
@@ -70,6 +71,8 @@ final class PresetCarouselView extends LinearLayout {
 
     PresetCarouselView(Context context, boolean dark, int cardBgColor) {
         super(context);
+        ACCENT = MorpheSettingsMenu.resolveAccentColor(context);
+        ACCENT_TEXT = ACCENT;
         this.dark = dark;
         this.density = context.getResources().getDisplayMetrics().density;
 
@@ -426,9 +429,9 @@ final class PresetCarouselView extends LinearLayout {
                 tv.setTextColor(ACCENT_TEXT);
                 tv.setTypeface(Typeface.DEFAULT_BOLD);
                 GradientDrawable bg = new GradientDrawable();
-                bg.setColor(dark ? 0xFF1A1411 : 0x18FF6214);
+                bg.setColor(((ACCENT & 0xffffff) | 0x20000000));
                 bg.setCornerRadius(dp(16));
-                bg.setStroke(dp(1), 0xB8FF6214);
+                bg.setStroke(dp(1), ((ACCENT & 0xffffff) | 0xB8000000));
                 tv.setBackground(bg);
             } else if (activeCenter) {
                 tv.setTextColor(dark ? 0xEEFFFFFF : 0xDD1A1A1E);

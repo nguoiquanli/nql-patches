@@ -1,5 +1,6 @@
 package cv.nguoiquanli.nqlpatches.extension.soundcloud.audio;
 
+import cv.nguoiquanli.nqlpatches.extension.soundcloud.MorpheSettingsMenu;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -29,7 +30,7 @@ final class SpeedPitchDualSliderView extends View {
     private static final float MAX_MULT = 4.00f;
     private static final double LOG_MIN = -2.0;
     private static final double LOG_MAX = 2.0;
-    private static final int ACCENT = 0xFFFF6214;
+    private final int ACCENT;
 
     private final float density;
     private final String speedLabel;
@@ -112,6 +113,7 @@ final class SpeedPitchDualSliderView extends View {
 
     SpeedPitchDualSliderView(Context context, boolean dark) {
         super(context);
+        ACCENT = MorpheSettingsMenu.resolveAccentColor(context);
         this.speedLabel = PatchStrings.get(context, "morphe_audio_speed", "Speed");
         this.pitchLabel = PatchStrings.get(context, "morphe_audio_pitch", "Pitch");
         this.density = context.getResources().getDisplayMetrics().density;

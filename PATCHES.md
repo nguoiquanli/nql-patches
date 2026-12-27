@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v4.1.1** (`main`) · **59 patches** across **3 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v4.1.1** (`main`) · **60 patches** across **3 apps** · back to [README](README.md)
 
 ---
 
@@ -48,6 +48,7 @@
 | **Remove ads and upsells** | Stops SoundCloud from requesting audio/display ads and hides Go upsell prompts. Does not change the account's plan, features or entitlements. |
 | **Sleep timer in track menu** | Adds a customizable sleep timer to SoundCloud with a circular time selector, fade-out timer, saved presets, and one-tap controls to start, stop, or extend playback time. |
 | **Smooth Waveform** | Fixes 2 FPS waveform stuttering (60 FPS ProgressAnimator + 100ms polling), stops landscape waveform jumping between 0:00 and playhead during sheet expand/collapse, and promotes the sliding player to a GPU layer with layout/status-bar deduplication. |
+| **Swipe down to hide miniplayer** | Swipe down to hide the miniplayer without stopping playback. Swipe up from navigation to restore it. |
 | **Synced Lyrics Overlay** | Swipe up on the player to open interactive synced lyrics (LRCLIB + Lyrically) with cover blur, waveform animation, Google romanization, 0.1s sync offset, slowed/speed-up sync, and built-in LRC editor. |
 | **Theme** | Choose a dark surface color in Patch Menu, including AMOLED black or a custom hex color. |
 

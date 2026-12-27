@@ -146,8 +146,10 @@ public final class MorpheSettingsMenu {
         return null;
     }
 
-    static boolean isDarkTheme(Context c) {
+    public static boolean isDarkTheme(Context c) {
         if (c == null) return true;
+        if (c instanceof PatchMenu.OptionsActivity)
+            return ((Activity)c).getIntent().getBooleanExtra("night",true);
         TypedValue bg = new TypedValue();
         try {
             if (c.getTheme().resolveAttribute(android.R.attr.colorBackground, bg, true)
@@ -161,8 +163,12 @@ public final class MorpheSettingsMenu {
         return (cfg.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     }
 
-    static int resolveSurfaceBg(Context c, boolean dark) {
+    public static int resolveSurfaceBg(Context c, boolean dark) {
         if (!dark) return 0xFFF2F2F7;
+        if (c != null && PatchMenu.hasTheme()) {
+            android.content.SharedPreferences prefs = c.getSharedPreferences("nql_soundcloud",0);
+            if (prefs.contains("dark")) return prefs.getInt("dark",0xff171717);
+        }
         if (c != null) {
             int id = resId(c, "color", "dark_mode_surface");
             if (id != 0) {
@@ -175,7 +181,7 @@ public final class MorpheSettingsMenu {
         return 0xFF101012;
     }
 
-    static int resolveCardBg(int bgColor, boolean dark) {
+    public static int resolveCardBg(int bgColor, boolean dark) {
         if (!dark) return Color.WHITE;
         if (Color.luminance(bgColor) < 0.01f) {
             return 0xFF0E0E10;
@@ -183,7 +189,7 @@ public final class MorpheSettingsMenu {
         return VisualizerConfig.lerpColor(bgColor, Color.WHITE, 0.07f);
     }
 
-    static int resolveAccentColor(Context c) {
+    public static int resolveAccentColor(Context c) {
         if (c != null) {
             int chosen = PatchMenu.accent(c);
             if (chosen != 0) return chosen;
