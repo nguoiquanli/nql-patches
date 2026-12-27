@@ -1,6 +1,6 @@
 {
-  "created_at": "2026-12-27T08:38:08",
-  "description": "## SoundCloud\n\n- Use the shared cover color animation for Compose surfaces in Library so the selected transition duration applies instead of jumping to the final color. Start the first transition from the configured background.\n- Show a short “Download started” toast once the audio source is ready, for both Original and converted downloads.",
+  "created_at": "2026-12-27T08:58:20",
+  "description": "## SoundCloud\n\n- Use the shared cover color animation for Compose surfaces in Library so the selected transition duration applies instead of jumping to the final color. Start the first transition from the configured background.\n- Show a short “Download started” toast once the audio source is ready, for both Original and converted downloads.\n- Close the track options menu when Download file is tapped, before opening the format picker or starting a preset download.\n- Keep the configured cover color transition when swiping down to dismiss the miniplayer, including when playback stops during the fade.",
   "download_url": "https://github.com/nguoiquanli/nql-patches/releases/download/v4.2.9/patches-4.2.9.mpp",
   "signature_download_url": "",
   "public_key": "1nxcpGWYS4WCsaHCcKTuMRZgHMDb7nFHyYU2GF5vEC8=",
