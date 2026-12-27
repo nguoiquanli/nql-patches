@@ -321,6 +321,8 @@ public final class DynamicCoverThemeManager {
                 WidgetPaletteExtractor.PaletteColors palette = resolveActivePalette();
                 if (palette != null) {
                     holder.applyImmediately(palette);
+                } else if (blocked() && holder.needsBase) {
+                    fadeToBase();
                 }
             }
 
@@ -2081,6 +2083,7 @@ public final class DynamicCoverThemeManager {
             windowBg = null;
         }
 
+        boolean needsBase;
         void applyImmediately(WidgetPaletteExtractor.PaletteColors palette) {
             Activity activity = activityRef.get();
             if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
@@ -2094,6 +2097,7 @@ public final class DynamicCoverThemeManager {
             }
 
             ThemeColors colors = deriveThemeColors(palette, isDark);
+            needsBase=true;
             activeColors = colors;
             snapComposeColors(colors);
 
@@ -2121,6 +2125,7 @@ public final class DynamicCoverThemeManager {
             }
 
             ThemeColors next = deriveThemeColors(palette, isDark);
+            needsBase=true;
             transition(activity,next);
         }
         void transition(Activity activity, ThemeColors next) {
@@ -2285,16 +2290,22 @@ public final class DynamicCoverThemeManager {
     }
     static void fadeToBase() {
         latestPalette=null;
-        if (!enabledCached || !hasActiveTheme) return;
+        if (!enabledCached) return;
         int bg=activeIsDark?PatchMenu.fixedSurface(0xff171717):0xfff2f2f7;
         ThemeColors base=new ThemeColors(activeIsDark,false,bg,bg,bg,bg,bg,bg,bg,bg,toComposeAccent,0f);
         Activity host=resumedActivityRef==null?null:resumedActivityRef.get();
         ActivityThemeHolder holder=host==null?null:HOLDERS.get(host);
-        if (holder==null) {hasActiveTheme=false; updateSurface(0);return;}
+        if (holder==null || !holder.needsBase) {
+            if (activeAnimator!=null) activeAnimator.cancel();
+            hasActiveTheme=false;
+            updateSurface(0);
+            return;
+        }
         holder.transition(host,base);
         activeAnimator.addListener(new android.animation.AnimatorListenerAdapter(){
             @Override public void onAnimationEnd(android.animation.Animator a){
                 if(!blocked() || activeAnimator!=a) return;
+                holder.needsBase=false;
                 hasActiveTheme=false;
                 updateSurface(0);
             }
