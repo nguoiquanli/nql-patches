@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-27T01:47:55",
-  "description": "## SoundCloud\n\n### Swipe down to hide the miniplayer\n\n- Added a separate patch, enabled by default. Swipe down to dismiss the miniplayer and stop playback through SoundCloud’s media service. The miniplayer returns when you start playback again.\n- Turn the gesture off under **NQL Patches Options → Playback** to use Liquid Glass’s existing swipe-down queue gesture again.\n\n### Settings and appearance\n\n- Split NQL Patches Options into five pages: Appearance, Dynamic cover theme, Playback, Navigation and controls, and Menus. Only groups with installed options appear.\n- Advanced audio settings now follow the selected surface and accent colors, including the equalizer, presets, speed and pitch sliders, and switches.\n- Extended **Menus → Hide settings items** to cover the separate Sign out button and recover settings labels that were missing from the list.",
-  "download_url": "https://github.com/nguoiquanli/nql-patches/releases/download/v4.2.0/patches-4.2.0.mpp",
+  "created_at": "2026-12-27T02:09:30",
+  "description": "## SoundCloud\n\n### Miniplayer\n- Keep the dismissed miniplayer hidden when SoundCloud refreshes its controls. Ignore stale playback callbacks from earlier swipes and retry Stop once if the session remains active but paused.\n- Restore the controls when playback starts again.\n\n### Appearance\n- Choose theme and accent colors with a hue slider, saturation and brightness panel, preset swatches, live preview, and editable HEX value. Dark backgrounds retain a brightness limit for readability.\n- Disable and dim the Home title editor while Show Home title is turned off. The saved title is preserved.\n\n### Patch options\n- Replaced the selection dialogs for player menu items, Library items, Settings items, and navigation tabs with dedicated pages. Each switch saves immediately. Turn a switch on to hide that item, then restart once to apply the changes.",
+  "download_url": "https://github.com/nguoiquanli/nql-patches/releases/download/v4.2.1/patches-4.2.1.mpp",
   "signature_download_url": "",
   "public_key": "1nxcpGWYS4WCsaHCcKTuMRZgHMDb7nFHyYU2GF5vEC8=",
-  "version": "4.2.0"
+  "version": "4.2.1"
 }
