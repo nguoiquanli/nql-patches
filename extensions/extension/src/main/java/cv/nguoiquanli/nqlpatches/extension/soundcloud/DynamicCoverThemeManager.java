@@ -259,6 +259,38 @@ public final class DynamicCoverThemeManager {
 
     // ---- Lifecycle & resource loading ----
 
+    private static volatile int dynamicSurface;
+    static int surfaceOverride() { return enabledCached ? dynamicSurface : 0; }
+
+    private static void updateSurface(int color) {
+        if (dynamicSurface == color) return;
+        dynamicSurface = color;
+        android.content.Context app = MorphePrefs.getAppContext();
+        if (app != null && android.os.Build.VERSION.SDK_INT >= 30)
+            SurfaceColors.install(app, PatchMenu.baseSurface(0));
+    }
+
+    static void refreshSettings(Application app) {
+        init(app);
+        latestPalette = null;
+        if (enabledCached) {
+            WidgetPaletteExtractor.PaletteColors palette = resolveActivePalette();
+            if (palette != null) dispatchPaletteOnMain(palette);
+            return;
+        }
+        if (activeAnimator != null) { activeAnimator.cancel(); activeAnimator = null; }
+        hasActiveTheme = false;
+        updateSurface(0);
+        java.util.ArrayList<Activity> hosts = new java.util.ArrayList<>(HOLDERS.keySet());
+        for (ActivityThemeHolder holder : HOLDERS.values()) holder.dispose();
+        HOLDERS.clear();
+        DIALOG_HOLDERS.clear();
+        MATERIAL_COLORS.clear();
+        HOOKED_TOOLBARS.clear();
+        for (Activity host : hosts)
+            if (host != null && !host.isDestroyed() && !host.isFinishing()) host.recreate();
+    }
+
     public static void init(Application app) {
         MorphePrefs.init(app);
         boolean enabled = isEnabled();
@@ -269,7 +301,7 @@ public final class DynamicCoverThemeManager {
                 + " ms=" + getTransitionMs()
                 + " light=" + shouldTintLightTheme()
                 + " wait=" + shouldWaitForPlayback());
-        if (app == null || !enabled) return;
+        if (app == null || !PatchMenu.hasCover()) return;
         if (!INITIALIZED.compareAndSet(false, true)) return;
 
         loadColorTokens(app);
@@ -280,7 +312,7 @@ public final class DynamicCoverThemeManager {
 
             @Override
             public void onActivityResumed(Activity activity) {
-                if (!isEligibleActivity(activity)) return;
+                if (!enabledCached || !isEligibleActivity(activity)) return;
                 activeIsDark = isDarkTheme(activity);
                 resumedActivityRef = new WeakReference<>(activity);
                 ActivityThemeHolder holder = getOrCreateHolder(activity);
@@ -681,8 +713,7 @@ public final class DynamicCoverThemeManager {
     // ---- Palette transitions ----
 
     public static void onPaletteChanged(final WidgetPaletteExtractor.PaletteColors next) {
-        if (!enabledCached && !isEnabled()) return;
-        enabledCached = true;
+        if (!enabledCached || !isEnabled()) return;
         if (next == null) return;
         latestPalette = next;
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -693,6 +724,7 @@ public final class DynamicCoverThemeManager {
     }
 
     private static WidgetPaletteExtractor.PaletteColors resolveActivePalette() {
+        if (!enabledCached) return null;
         if (shouldWaitForPlayback() && !CoverPaletteTracker.hasExtractedPalette()) {
             return null;
         }
@@ -700,6 +732,7 @@ public final class DynamicCoverThemeManager {
     }
 
     private static void dispatchPaletteOnMain(WidgetPaletteExtractor.PaletteColors next) {
+        if (!enabledCached) return;
         Activity activity = resumedActivityRef != null ? resumedActivityRef.get() : null;
         if (activity == null || activity.isFinishing() || activity.isDestroyed() || !isEligibleActivity(activity)) {
             boolean dark = activeIsDark;
@@ -714,6 +747,8 @@ public final class DynamicCoverThemeManager {
     }
 
     private static void snapComposeColors(ThemeColors colors) {
+        if (!enabledCached) return;
+        updateSurface(colors.isDark ? colors.composeBg : 0);
         ensureComposeStates();
         hasActiveTheme = true;
         activeIsDark = colors.isDark;
@@ -761,6 +796,8 @@ public final class DynamicCoverThemeManager {
                 fromComposeLight = WidgetPaletteExtractor.lerpArgb(fromComposeLight, toComposeLight, p);
             }
         }
+        if (!enabledCached) return;
+        updateSurface(next.isDark ? next.composeBg : 0);
         if (next.isDark) {
             toComposeBg = next.composeBg;
             toComposeSurface = next.composeSurface;

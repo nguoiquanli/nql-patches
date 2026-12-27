@@ -125,7 +125,7 @@ public final class PatchMenu {
     }
 
     private static int background() {
-        return night && hasTheme() ? prefs.getInt("dark",0xff171717) : night ? 0xff171717 : Color.WHITE;
+        return night ? baseSurface(0xff171717) : Color.WHITE;
     }
     private static int ink() { return night ? Color.WHITE : 0xff161616; }
     private static TextView row(Context c, String text) {
@@ -215,6 +215,17 @@ public final class PatchMenu {
         list.addView(s,-1,-2);
         return s;
     }
+    static int baseSurface(int fallback) {
+        int color = DynamicCoverThemeManager.surfaceOverride();
+        return color != 0 ? color : hasTheme() && prefs != null ? prefs.getInt("dark", fallback) : fallback;
+    }
+    private static void coverRows(LinearLayout list, int first, boolean on) {
+        for (int i=first;i<list.getChildCount();i++) {
+            View child=list.getChildAt(i);
+            child.setEnabled(on);
+            child.setAlpha(on?1f:.38f);
+        }
+    }
     private static void toggle(LinearLayout list, String key, String text, View... dependents) {
         Context c = list.getContext();
         Switch s = switchRow(list,text,enabled(key));
@@ -223,7 +234,10 @@ public final class PatchMenu {
             if (key.startsWith("cover")) MorphePrefs.putBoolean(key,on);
             else prefs.edit().putBoolean(key,on).apply();
             for (View v : dependents) setAvailable(v,on);
-            if (key.startsWith("cover")) restart(c);
+            if ("cover".equals(key)) {
+                coverRows(list,list.indexOfChild(s)+1,on);
+                DynamicCoverThemeManager.refreshSettings((android.app.Application)c.getApplicationContext());
+            } else if (key.startsWith("cover")) restart(c);
             else if ("home".equals(key)) refreshHome();
             else MenuBridge.refreshControls();
         });
@@ -270,10 +284,18 @@ public final class PatchMenu {
     }
 
     public static final class OptionsActivity extends Activity {
+        private cv.nguoiquanli.nqlpatches.extension.soundcloud.audio.AdvancedAudioBottomSheet audio;
+        private boolean leavingAudio;
+        private void closeAudio() { leavingAudio=true; finish(); }
+        @Override protected void onDestroy() {
+            if (audio!=null) audio.destroyPage();
+            super.onDestroy();
+        }
         private String groupKey;
         private Set<String> initial;
         private boolean asked;
         @Override public void finish() {
+            if (audio!=null && !leavingAudio) { audio.back(); return; }
             if (!asked && groupKey != null) {
                 asked = true;
                 Set<String> now = hidden(groupKey);
@@ -331,6 +353,12 @@ public final class PatchMenu {
             toolbar.setTitle(groupTitle(page));
             toolbar.setTitleTextColor(ink());
             screen.addView(toolbar,-1,dp(c,56));
+            if (page==12) {
+                audio = new cv.nguoiquanli.nqlpatches.extension.soundcloud.audio.AdvancedAudioBottomSheet(this,this::closeAudio);
+                screen.addView(audio.buildPage(toolbar),new LinearLayout.LayoutParams(-1,0,1));
+                setContentView(screen);
+                return;
+            }
             boolean editor = page == 10 || page == 11;
             if (editor) {
                 String reset = tr("Reset","Khôi phục");
@@ -478,6 +506,7 @@ public final class PatchMenu {
             case 9: return tr("Hide navigation tabs","Ẩn thẻ điều hướng");
             case 10: return "Liquid Glass";
             case 11: return tr("Audio visualizer","Phổ âm thanh");
+            case 12: return tr("Advanced audio settings","Cài đặt âm thanh nâng cao");
             default: return title();
         }
     }
@@ -528,21 +557,17 @@ public final class PatchMenu {
             if (hasCover()) {
                 section(list,tr("Dynamic cover theme","Màu theo ảnh bìa"));
                 toggle(list,"cover",tr("Use cover colors","Dùng màu ảnh bìa"));
+                int firstCoverRow=list.getChildCount();
                 choose(list,"cover_style",tr("Gradient","Chuyển sắc"),
                     new String[]{"full","amoled","subtle"},new String[]{tr("Full","Toàn phần"),"AMOLED",tr("Subtle","Nhẹ")});
                 choose(list,"cover_duration",tr("Transition","Thời gian chuyển màu"),
                     new String[]{"650","300","1000"},new String[]{"650 ms","300 ms","1000 ms"});
                 toggle(list,"cover_light",tr("Tint light mode","Áp dụng cho giao diện sáng"));
                 toggle(list,"cover_wait",tr("Wait for playback","Chờ bắt đầu phát"));
+                coverRows(list,firstCoverRow,enabled("cover"));
             }
         } else if (page == 3) {
-            if (hasAudio()) {
-                TextView audio = row(c,tr("Advanced audio settings","Cài đặt âm thanh nâng cao"));
-                audio.setCompoundDrawablesRelativeWithIntrinsicBounds(null,null,arrow(c,false),null);
-                audio.setOnClickListener(v -> cv.nguoiquanli.nqlpatches.extension.soundcloud.audio.PlaybackBridge
-                        .showSettings(MorpheSettingsMenu.findActivity(c)));
-                list.addView(audio,-1,-2);
-            }
+            if (hasAudio()) group(list,12);
             if (hasDismiss()) toggle(list,"dismissMini",tr("Swipe down to dismiss the miniplayer and stop playback","Vuốt xuống để đóng thanh phát nhạc và dừng phát"));
         } else if (page == 4) {
             if (hasCast()) toggle(list,"cast",tr("Hide Cast controls","Ẩn điều khiển truyền phát"));
@@ -614,7 +639,7 @@ public final class PatchMenu {
         if (value==0) edit.remove(key); else edit.putInt(key,value);
         edit.apply();
         if (android.os.Build.VERSION.SDK_INT >= 30)
-            SurfaceColors.install(c.getApplicationContext(),prefs.getInt("dark",0));
+            SurfaceColors.install(c.getApplicationContext(),baseSurface(0));
         restart(c);
     }
 
@@ -782,10 +807,10 @@ public final class PatchMenu {
     public static void startup(Application app) {
         prefs = app.getSharedPreferences("nql_soundcloud", 0);
         if (hasTheme() && android.os.Build.VERSION.SDK_INT >= 30) {
-            SurfaceColors.install(app,prefs.getInt("dark",0));
+            SurfaceColors.install(app,baseSurface(0));
             app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
                 public void onActivityPreCreated(Activity a, android.os.Bundle b) {
-                    SurfaceColors.install(a,prefs.getInt("dark",0));
+                    SurfaceColors.install(a,baseSurface(0));
                 }
                 public void onActivityCreated(Activity a, android.os.Bundle b) {}
                 public void onActivityStarted(Activity a) {}
@@ -802,8 +827,7 @@ public final class PatchMenu {
         if (prefs==null || (original & 0xffffffffL)!=0) return original;
         int argb = (int)(original>>>32);
         if (Color.luminance(argb)>=0.4f) return original;
-        String key = "dark";
-        return ((long)prefs.getInt(key,argb))<<32;
+        return ((long)baseSurface(argb))<<32;
     }
     static boolean active(String key) {
         return prefs==null || enabled(key);
