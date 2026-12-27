@@ -387,13 +387,6 @@ final class Playback {
                 if (target == waitingPlayer) cancelHandoff();
                 candidates.remove(target);
                 if (target == player) {
-                  mod.trace(
-                      "Active player released ("
-                          + releaseReason
-                          + "), background="
-                          + background
-                          + ", skip pending="
-                          + next.pending());
                   if (!next.pending()) {
                     select(null, null);
                     if (recover && background) {

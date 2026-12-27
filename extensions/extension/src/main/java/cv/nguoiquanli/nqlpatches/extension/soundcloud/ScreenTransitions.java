@@ -16,6 +16,7 @@ public final class ScreenTransitions {
     private ScreenTransitions() {}
     private static final WeakHashMap<Activity, History> screens = new WeakHashMap<>();
     private static final WeakHashMap<View, Pending> pending = new WeakHashMap<>();
+    private static final WeakHashMap<View,Boolean> watched = new WeakHashMap<>();
     private static final PathInterpolator ease = new PathInterpolator(.2f,0f,0f,1f);
 
     private static final class History {
@@ -50,17 +51,53 @@ public final class ScreenTransitions {
             View root=(View)type.getMethod("getView").invoke(fragment);
             if (root==null || pending.containsKey(root)) return;
             int index=tab(name);
-            if (index<0 && type.getMethod("getParentFragment").invoke(fragment)!=null) return;
+            if (index<0) {
+                Object parent=type.getMethod("getParentFragment").invoke(fragment);
+                if (parent!=null) {
+                    String parentName=parent.getClass().getName();
+                    if (!parentName.contains("NavHost") && !parentName.contains("NavigationHost")) return;
+                }
+            }
             Activity host=MorpheSettingsMenu.findActivity(root.getContext());
             if (host==null || host.isFinishing() || host.isDestroyed()) return;
             History history=screens.get(host);
             if (history==null) {history=new History(); screens.put(host,history);}
+            // Some tab hosts keep the fragment resumed and only toggle its container.
+            if (index>=0 && watched.put(root,Boolean.TRUE)==null)
+                new TabVisibility(root,fragment);
             if (history.current.get()==fragment) return;
             Pending p=new Pending(root,fragment,history,index);
             pending.put(root,p);
             root.addOnAttachStateChangeListener(p);
             if (root.isAttachedToWindow()) p.onViewAttachedToWindow(root);
         } catch (ReflectiveOperationException | RuntimeException ignored) {}
+    }
+
+    private static final class TabVisibility implements ViewTreeObserver.OnGlobalLayoutListener,
+            View.OnAttachStateChangeListener {
+        final View root;
+        final WeakReference<Object> fragment;
+        boolean visible;
+        TabVisibility(View v,Object f) {
+            root=v; fragment=new WeakReference<>(f);
+            v.addOnAttachStateChangeListener(this);
+            if(v.isAttachedToWindow()) onViewAttachedToWindow(v);
+        }
+        public void onViewAttachedToWindow(View v) {
+            visible=v.isShown();
+            v.getViewTreeObserver().addOnGlobalLayoutListener(this);
+        }
+        public void onViewDetachedFromWindow(View v) {
+            ViewTreeObserver tree=v.getViewTreeObserver();
+            if(tree.isAlive()) tree.removeOnGlobalLayoutListener(this);
+            visible=false;
+        }
+        public void onGlobalLayout() {
+            boolean shown=root.isShown();
+            if (shown==visible) return;
+            visible=shown;
+            if (shown) resume(fragment.get());
+        }
     }
 
     private static final class Pending implements ViewTreeObserver.OnPreDrawListener, View.OnAttachStateChangeListener {
