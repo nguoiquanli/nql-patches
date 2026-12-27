@@ -2,6 +2,10 @@ package cv.nguoiquanli.nqlpatches.extension.soundcloud;
 
 import android.app.Activity;
 import android.graphics.Rect;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
@@ -10,16 +14,47 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.util.WeakHashMap;
 
-/** Keep the player sheet, playback service and navigation alive while hiding its footer. */
+/** Dismiss the footer through the app-owned playback session. */
 final class MiniDismiss {
     private static final WeakHashMap<View,WeakReference<View>> hidden = new WeakHashMap<>();
     private final Rect bounds = new Rect();
     private float x, y;
     private View target;
-    private boolean restoring, captured;
+    private boolean captured;
+    private static final Handler main = new Handler(Looper.getMainLooper());
+    private static volatile WeakReference<MediaSession> current = new WeakReference<>(null);
+    private static volatile boolean dismissed;
+
+    static void observe(MediaSession session) {
+        if (current.get() != session) current = new WeakReference<>(session);
+        if (dismissed) main.post(() -> {
+            if (current.get() != session || !dismissed) return;
+            PlaybackState state = session.getController().getPlaybackState();
+            if (state != null && state.getState() == PlaybackState.STATE_PLAYING)
+                restoreAll();
+        });
+    }
+
+    private static void restoreAll() {
+        dismissed = false;
+        for (View bar : new java.util.ArrayList<>(hidden.keySet())) restore(bar);
+    }
 
     static void hide(View bar, View footer) {
         if (footer == null || !footer.isShown() || footer == bar) return;
+        MediaSession session = current.get();
+        if (session == null) return;
+        try {
+            // Dispatch SoundCloud's own onStop, including playback and MediaService cleanup.
+            session.getController().getTransportControls().stop();
+        } catch (RuntimeException unavailable) {
+            return;
+        }
+        dismissed = true;
+        main.postDelayed(() -> {
+            // Never conceal a player that ignored the stop request.
+            if (dismissed && current.get() == session && session.isActive()) observe(session);
+        }, 1000);
         float dp = bar.getResources().getDisplayMetrics().density;
         while (footer.getParent() instanceof View) {
             View parent = (View) footer.getParent();
@@ -83,9 +118,7 @@ final class MiniDismiss {
             target = null;
             x = event.getX();
             y = event.getY();
-            restoring = hidden.containsKey(bar) && hit(bar);
-            if (restoring) target = bar;
-            else if (bar.getGlobalVisibleRect(bounds) && y <= bounds.top && y >= bounds.top - 140 * dp) {
+            if (bar.getGlobalVisibleRect(bounds) && y <= bounds.top && y >= bounds.top - 140 * dp) {
                 int id = bar.getResources().getIdentifier("footer_controls","id",bar.getContext().getPackageName());
                 View footer = id == 0 ? null : bar.getRootView().findViewById(id);
                 if (hit(footer) && footer.getHeight() <= dp * 110 && footer.getWidth() >= dp * 180)
@@ -93,13 +126,21 @@ final class MiniDismiss {
             }
             return false;
         }
-        if (captured) return true;
+        if (captured) {
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                if (action == MotionEvent.ACTION_UP && target != null && event.getY()-y >= 28*dp)
+                    hide(bar,target);
+                target = null;
+                captured = false;
+            } else if (event.getPointerCount() != 1) target = null;
+            return true;
+        }
         if (target == null) return false;
         if (event.getPointerCount() != 1 || action == MotionEvent.ACTION_CANCEL) {
             target = null;
             return false;
         }
-        float dx = Math.abs(event.getX()-x), dy = (event.getY()-y)*(restoring ? -1 : 1);
+        float dx = Math.abs(event.getX()-x), dy = event.getY()-y;
         if (dy < -8*dp || (dx > 10*dp && dx > dy) || action == MotionEvent.ACTION_UP) {
             target = null;
             return false;
@@ -108,8 +149,6 @@ final class MiniDismiss {
         MotionEvent cancel = MotionEvent.obtain(event);
         cancel.setAction(MotionEvent.ACTION_CANCEL);
         try { delegate.dispatchTouchEvent(cancel); } finally { cancel.recycle(); }
-        if (restoring) restore(bar); else hide(bar,target);
-        target = null;
         captured = true;
         return true;
     }

@@ -1534,7 +1534,7 @@
     },
     {
       "name": "Swipe down to hide miniplayer",
-      "description": "Swipe down to hide the miniplayer without stopping playback. Swipe up from navigation to restore it.",
+      "description": "Swipe down to dismiss the miniplayer and stop playback. The miniplayer returns when playback starts again.",
       "default": true,
       "category": "Interface",
       "compatiblePackages": [

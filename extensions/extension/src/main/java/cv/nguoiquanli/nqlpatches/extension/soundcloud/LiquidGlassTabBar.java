@@ -2123,10 +2123,6 @@ public final class LiquidGlassTabBar {
             if (directBarCapture) {
                 bar.getLocationOnScreen(tmpLoc);
                 int action = ev.getActionMasked();
-                if (action == MotionEvent.ACTION_UP && PatchMenu.dismissEnabled()
-                        && downY - (ev.getRawY() - tmpLoc[1]) > Math.max(dpf(28f),
-                                1.3f * Math.abs(ev.getRawX() - tmpLoc[0] - downX))
-                        && MiniDismiss.restore(bar)) action = MotionEvent.ACTION_CANCEL;
                 handleDirectBarTouch(action, ev.getRawX() - tmpLoc[0], ev.getRawY() - tmpLoc[1]);
                 if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) directBarCapture = false;
                 return true;

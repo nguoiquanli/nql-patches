@@ -748,11 +748,39 @@ val soundCloudTabsPatch = bytecodePatch(
 
 val swipeToHideMiniPlayerPatch = bytecodePatch(
     name = "Swipe down to hide miniplayer",
-    description = "Swipe down to hide the miniplayer without stopping playback. Swipe up from navigation to restore it.",
+    description = "Swipe down to dismiss the miniplayer and stop playback. The miniplayer returns when playback starts again.",
     default = true,
 ) {
     compatibleWith(soundcloud)
     category(INTERFACE)
     dependsOn(soundCloudMenuPatch)
-    execute { installSoundCloudOption("Dismiss") }
+    execute {
+        // R8 moves the framework call between MediaSessionCompat and its implementation.
+        val owners = mutableSetOf<String>()
+        classDefForEach { cls ->
+            if (cls.type.startsWith("Landroid/support/v4/media/session/MediaSessionCompat"))
+                owners += cls.type
+        }
+        var hooked = false
+        for (owner in owners) for (method in mutableClassDefBy(owner).methods) {
+            if (method.implementation == null) continue
+            val code = method.instructions.toList()
+            for (index in code.indices.reversed()) {
+                val ins = code[index]
+                val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference ?: continue
+                if (ref.definingClass != "Landroid/media/session/MediaSession;" ||
+                    ref.name != "setPlaybackState") continue
+                val receiver = when (ins) {
+                    is FiveRegisterInstruction -> ins.registerC
+                    is RegisterRangeInstruction -> ins.startRegister
+                    else -> continue
+                }
+                method.addInstructions(index + 1,
+                    "invoke-static/range {v$receiver .. v$receiver}, $OPTIONS->observePlayer(Landroid/media/session/MediaSession;)V")
+                hooked = true
+            }
+        }
+        require(hooked) { "SoundCloud playback session not found" }
+        installSoundCloudOption("Dismiss")
+    }
 }

@@ -24,6 +24,9 @@ public final class PatchMenu {
     private static boolean night;
 
     // Each selected bytecode patch enables its own capability in the merged extension.
+    public static void observePlayer(android.media.session.MediaSession session) {
+        MiniDismiss.observe(session);
+    }
     public static boolean hasDismiss() { return false; }
     static boolean dismissEnabled() { return hasDismiss() && enabled("dismissMini"); }
     public static boolean hasCast() { return false; }
@@ -490,7 +493,7 @@ public final class PatchMenu {
                         .showSettings(MorpheSettingsMenu.findActivity(c)));
                 list.addView(audio,-1,-2);
             }
-            if (hasDismiss()) toggle(list,"dismissMini",tr("Swipe down to hide miniplayer · Swipe up on navigation to restore","Vuốt xuống để ẩn thanh phát nhạc · Vuốt lên từ thanh điều hướng để hiện lại"));
+            if (hasDismiss()) toggle(list,"dismissMini",tr("Swipe down to dismiss the miniplayer and stop playback","Vuốt xuống để đóng thanh phát nhạc và dừng phát"));
         } else if (page == 4) {
             if (hasCast()) toggle(list,"cast",tr("Hide Cast controls","Ẩn điều khiển truyền phát"));
             if (hasInbox()) toggle(list,"inbox",tr("Hide Inbox toolbar icon","Ẩn Hộp thư trên thanh công cụ"));
