@@ -2358,6 +2358,7 @@ abCard.addView(abLoopOnlyRow);
                     AudioExportEngine.verifyTrackReadyAsync(activity,snap,new AudioExportEngine.PrepareCallback(){
                         public void onReady(AudioExportEngine.TrackSnapshot track,AudioExportEngine.PreparedSource source) {
                             if (activity.isFinishing() || activity.isDestroyed()) return;
+                            toast(vi() ? "Đã bắt đầu tải tệp" : "Download started");
                             if (options.format == null) AudioExportEngine.runOriginalExport(activity,track,source);
                             else AudioExportEngine.runConvertedExport(activity,track,source,options);
                         }

@@ -780,8 +780,8 @@ public final class DynamicCoverThemeManager {
         activeIsDark = next.isDark;
         if (firstApply || !hasActiveTheme) {
             if (next.isDark) {
-                fromComposeBg = primaryDarkBgArgb;
-                fromComposeSurface = primaryDarkBgArgb;
+                fromComposeBg = PatchMenu.fixedSurface(primaryDarkBgArgb);
+                fromComposeSurface = fromComposeBg;
                 fromComposeDialog = primaryDarkDialogArgb;
                 fromComposeAccent = next.accent;
                 fromTintStrength = 0f;

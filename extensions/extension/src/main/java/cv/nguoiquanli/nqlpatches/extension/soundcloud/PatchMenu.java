@@ -895,7 +895,10 @@ public final class PatchMenu {
         if (prefs==null || (original & 0xffffffffL)!=0) return original;
         int argb = (int)(original>>>32);
         if (Color.luminance(argb)>=0.4f) return original;
-        return ((long)baseSurface(argb))<<32;
+        // The resource loader already holds the destination color. Compose screens
+        // must subscribe to the same animated state as ThemeKt, even before play.
+        long base=((long)fixedSurface(argb))<<32;
+        return hasCover() ? DynamicCoverThemeManager.resolveComposeSurfaceColor(base) : base;
     }
     static boolean active(String key) {
         return prefs==null || enabled(key);
