@@ -25,10 +25,10 @@
 | Patch | Details |
 |---|---|
 | **Add Extra languages** | Adds selected UI languages and translates known server labels without changing track or user names.<br><sub>Options: Tiếng Việt, 日本語, Русский</sub> |
-| **Advanced audio settings** | Adds a studio audio panel to track menus with a 10-band EQ, real-time logarithmic FFT spectrum, preset carousel, independent Speed &amp; Pitch, stereo/reverb DSP, overlapping crossfade, A-B loop with waveform handles, lossless/MP3 export, loudness normalization, enhancement chain, and A/B comparison. |
+| **Advanced audio settings** | Adds a studio audio panel to track menus with a 10-band EQ, real-time logarithmic FFT spectrum, preset carousel, independent Speed &amp; Pitch, stereo/reverb DSP, overlapping crossfade, A-B loop with waveform handles, loudness normalization, enhancement chain, and A/B comparison. |
 | **Disable analytics** | Stops SoundCloud's TrackingHandler from storing and dispatching analytics events. Other tracking SDKs and online services remain active. |
 | **Disable consent popup** | Uses SoundCloud's no-op consent controller to skip the OneTrust popup. Does not grant consent or disable tracking; select Disable analytics separately. |
-| **Download tracks from anywhere** | Adds offline controls to artist and profile lists and opens public track links in Lucida via Download file. |
+| **Download tracks from anywhere** | Adds offline controls and a native Download file dialog for Original, WAV, FLAC and MP3 without playback effects. |
 | **Dynamic cover theme** | Dynamically themes SoundCloud's Compose design system, tab headers, tablet RailTabBar, track menus, dividers, scrims, and window-space gradients smoothly from the playing track's cover art. |
 | **Enable SoundCloud Go** | Enables the client-side Go/Go+ plan flags, offline synchronization and ad-free playback. Server-side entitlements such as HQ audio may still be enforced. |
 | **Glass player widget** | Redesigns SoundCloud's home screen player widget with dark glassmorphism, rounded artwork, minimalist controls, and adaptive colors extracted from the current track cover. |

@@ -133,7 +133,7 @@ internal val advancedAudioResourcePatch = resourcePatch {
 @Suppress("unused")
 val advancedAudioSettingsPatch = bytecodePatch(
     name = "Advanced audio settings",
-    description = "Adds a studio audio panel to track menus with a 10-band EQ, real-time logarithmic FFT spectrum, preset carousel, independent Speed & Pitch, stereo/reverb DSP, overlapping crossfade, A-B loop with waveform handles, lossless/MP3 export, loudness normalization, enhancement chain, and A/B comparison.",
+    description = "Adds a studio audio panel to track menus with a 10-band EQ, real-time logarithmic FFT spectrum, preset carousel, independent Speed & Pitch, stereo/reverb DSP, overlapping crossfade, A-B loop with waveform handles, loudness normalization, enhancement chain, and A/B comparison.",
     default = true,
 ) {
     compatibleWith(soundcloud)

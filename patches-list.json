@@ -100,7 +100,7 @@
     },
     {
       "name": "Advanced audio settings",
-      "description": "Adds a studio audio panel to track menus with a 10-band EQ, real-time logarithmic FFT spectrum, preset carousel, independent Speed & Pitch, stereo/reverb DSP, overlapping crossfade, A-B loop with waveform handles, lossless/MP3 export, loudness normalization, enhancement chain, and A/B comparison.",
+      "description": "Adds a studio audio panel to track menus with a 10-band EQ, real-time logarithmic FFT spectrum, preset carousel, independent Speed & Pitch, stereo/reverb DSP, overlapping crossfade, A-B loop with waveform handles, loudness normalization, enhancement chain, and A/B comparison.",
       "default": true,
       "category": "Playback & Features",
       "compatiblePackages": [
@@ -344,7 +344,7 @@
     },
     {
       "name": "Download tracks from anywhere",
-      "description": "Adds offline controls to artist and profile lists and opens public track links in Lucida via Download file.",
+      "description": "Adds offline controls and a native Download file dialog for Original, WAV, FLAC and MP3 without playback effects.",
       "default": true,
       "category": "Playback & Features",
       "compatiblePackages": [

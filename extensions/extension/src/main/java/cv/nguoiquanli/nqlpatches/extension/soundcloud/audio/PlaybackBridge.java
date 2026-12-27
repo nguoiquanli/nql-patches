@@ -226,6 +226,10 @@ public final class PlaybackBridge {
         });
     }
 
+    public static void download(Activity host,Object urn,String title) {
+        if (urn!=null) AdvancedAudioBottomSheet.download(host,urn,title);
+    }
+
     public static void showSettings(Activity host) {
         if (host != null && !host.isFinishing() && !host.isDestroyed())
             AdvancedAudioBottomSheet.show(host);

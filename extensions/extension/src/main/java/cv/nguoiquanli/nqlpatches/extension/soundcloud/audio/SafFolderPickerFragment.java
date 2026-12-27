@@ -10,15 +10,11 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.DocumentsContract;
 
-/**
- * Headless platform Fragment for Android Storage Access Framework folder picking (ACTION_OPEN_DOCUMENT_TREE)
- * without requiring any bytecode patch on SoundCloud's Activity.onActivityResult().
- */
-@SuppressWarnings("deprecation")
+/** System document picker. No folder access or persistent URI grants required. */
 public final class SafFolderPickerFragment extends Fragment {
 
     public interface Callback {
-        void onFolderPicked(Uri treeUri);
+        void onFilePicked(Uri fileUri);
         void onCancelled();
     }
 
@@ -28,20 +24,19 @@ public final class SafFolderPickerFragment extends Fragment {
     private Callback callback;
     private boolean launched;
 
-    public static void pickFolder(Activity activity, Callback callback) {
+    public static void createFile(Activity activity, String mime, String title, Callback callback) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
             if (callback != null) callback.onCancelled();
             return;
         }
         FragmentManager fm = activity.getFragmentManager();
         Fragment old = fm.findFragmentByTag(FRAG_TAG);
-        if (old != null) {
-            try {
-                fm.beginTransaction().remove(old).commitAllowingStateLoss();
-            } catch (Throwable ignored) {
-            }
-        }
+        if (old != null) { callback.onCancelled(); return; }
         SafFolderPickerFragment frag = new SafFolderPickerFragment();
+        Bundle args = new Bundle();
+        args.putString("mime",mime);
+        args.putString("title",title);
+        frag.setArguments(args);
         frag.callback = callback;
         try {
             fm.beginTransaction().add(frag, FRAG_TAG).commitAllowingStateLoss();
@@ -54,28 +49,23 @@ public final class SafFolderPickerFragment extends Fragment {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setRetainInstance(false);
-    }
-
-    @Override
-    public void onAttach(Context context) {
-        super.onAttach(context);
-        launchPickerIfNeeded();
+        setRetainInstance(true);
+        launched = savedInstanceState != null;
     }
 
     @Override
     public void onResume() {
         super.onResume();
-        launchPickerIfNeeded();
+        if (callback == null) finish(null); else launchPickerIfNeeded();
     }
 
     private void launchPickerIfNeeded() {
         if (launched || !isAdded()) return;
         launched = true;
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
-                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(getArguments().getString("mime"))
+                .putExtra(Intent.EXTRA_TITLE,getArguments().getString("title"));
         try {
             startActivityForResult(intent, REQ_CODE);
         } catch (Throwable t) {
@@ -87,21 +77,11 @@ public final class SafFolderPickerFragment extends Fragment {
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != REQ_CODE) return;
-        Uri treeUri = (resultCode == Activity.RESULT_OK && data != null) ? data.getData() : null;
-        if (treeUri != null) {
-            try {
-                int takeFlags = data.getFlags()
-                        & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                if (takeFlags != 0 && getActivity() != null) {
-                    getActivity().getContentResolver().takePersistableUriPermission(treeUri, takeFlags);
-                }
-            } catch (Throwable ignored) {
-            }
-        }
-        finish(treeUri);
+        Uri fileUri = (resultCode == Activity.RESULT_OK && data != null) ? data.getData() : null;
+        finish(fileUri);
     }
 
-    private void finish(Uri treeUri) {
+    private void finish(Uri fileUri) {
         Callback cb = this.callback;
         this.callback = null;
         try {
@@ -111,20 +91,9 @@ public final class SafFolderPickerFragment extends Fragment {
         } catch (Throwable ignored) {
         }
         if (cb != null) {
-            if (treeUri != null) cb.onFolderPicked(treeUri);
+            if (fileUri != null) cb.onFilePicked(fileUri);
             else cb.onCancelled();
         }
     }
 
-    public static Uri createDocumentInTree(Context ctx, Uri treeUri, String mimeType, String displayName) {
-        if (ctx == null || treeUri == null || displayName == null) return null;
-        try {
-            ContentResolver resolver = ctx.getContentResolver();
-            String docId = DocumentsContract.getTreeDocumentId(treeUri);
-            Uri parentDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId);
-            return DocumentsContract.createDocument(resolver, parentDocUri, mimeType, displayName);
-        } catch (Throwable ignored) {
-            return null;
-        }
-    }
 }

@@ -66,7 +66,8 @@ final class AdvancedAudioBottomSheet {
     static void show(Activity activity, Object targetUrnObj, String targetUrnStr, String targetTitle) {
         Dialog prev = currentDialog.get();
         if (prev != null && prev.isShowing()) {
-            prev.dismiss();
+            prev.cancel();
+            return;
         }
         new AdvancedAudioBottomSheet(activity, targetUrnObj, targetUrnStr, targetTitle).display();
     }
@@ -163,6 +164,54 @@ final class AdvancedAudioBottomSheet {
     private final String targetTrackTitle;
     private boolean isRemoteTrack;
     private AudioSettingsSnapshot draftSettings;
+    private AudioSettingsSnapshot before;
+    private String editingUrn;
+    private boolean committed, trackOnly, removeProfile, asking;
+    private boolean vi() { return "vi".equals(activity.getResources().getConfiguration().locale.getLanguage()); }
+    private boolean sameTrack() {
+        return isRemoteTrack || android.text.TextUtils.equals(editingUrn,AudioProfileStore.getCurrentTrackUrn());
+    }
+    private void rollback() {
+        if (!committed && !isRemoteTrack && sameTrack() && !before.equals(getEditingSettings()))
+            AudioProfileStore.updateLiveSettings(before,true);
+    }
+    private void commitChanges() {
+        if (!sameTrack()) { dialog.dismiss(); return; }
+        AudioSettingsSnapshot next = getEditingSettings();
+        if (removeProfile) AudioProfileStore.clearProfileForTrack(editingUrn);
+        else if (trackOnly) {
+            if (!AudioProfileStore.saveProfileForTrack(editingUrn,next)) {
+                toast(s("morphe_audio_play_track_first","Play a track first"));
+                return;
+            }
+        } else AudioProfileStore.saveSettingsAsGlobal(next);
+        committed=true;
+        dismissAnimated();
+    }
+    private void requestClose() {
+        if (asking || committed || activity.isFinishing() || activity.isDestroyed()) return;
+        if (!sameTrack() || (!removeProfile && before.equals(getEditingSettings()) && !scopeChanged())) {
+            dismissAnimated();
+            return;
+        }
+        asking=true;
+        sheetRoot.animate().cancel();
+        sheetRoot.setTranslationY(0);
+        AlertDialog prompt = new AlertDialog.Builder(activity, dark ? android.R.style.Theme_Material_Dialog_Alert :
+                android.R.style.Theme_Material_Light_Dialog_Alert)
+                .setTitle(vi()?"Lưu thay đổi âm thanh?":"Save audio changes?")
+                .setPositiveButton(vi()?"Lưu":"Save",(d,i)->commitChanges())
+                .setNegativeButton(vi()?"Bỏ qua":"Discard",(d,i)->dismissAnimated())
+                .create();
+        prompt.setOnDismissListener(d -> asking=false);
+        prompt.show();
+        prompt.getWindow().setBackgroundDrawable(rounded(bgSurface,20));
+        prompt.getButton(-1).setTextColor(ACCENT);
+        prompt.getButton(-2).setTextColor(textPrimary);
+    }
+    private boolean scopeChanged() {
+        return trackOnly != (isRemoteTrack || AudioProfileStore.hasProfileForTrack(editingUrn));
+    }
 
     private final AbLoopController.UiListener abLoopListener = (s, dur) -> {
         if (!isRemoteTrack && abLoopSwitch != null) syncAbLoopUi(s);
@@ -199,10 +248,13 @@ final class AdvancedAudioBottomSheet {
         this.targetUrnStr = (targetUrnStr != null && !targetUrnStr.isEmpty()) ? targetUrnStr : null;
         this.targetTrackTitle = targetTitle;
         String playingUrn = AudioProfileStore.getCurrentTrackUrn();
+        editingUrn = this.targetUrnStr == null ? playingUrn : this.targetUrnStr;
         this.isRemoteTrack = this.targetUrnStr != null && !this.targetUrnStr.equals(playingUrn);
         this.draftSettings = this.isRemoteTrack
                 ? AudioProfileStore.getProfileForTrackOrDefault(this.targetUrnStr)
                 : null;
+        before = getEditingSettings();
+        trackOnly = isRemoteTrack || AudioProfileStore.hasProfileForTrack(editingUrn);
     }
 
     private AudioSettingsSnapshot getEditingSettings() {
@@ -290,7 +342,9 @@ final class AdvancedAudioBottomSheet {
         outer.addView(sheetRoot, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, maxSheetHeight));
 
-        dialog = new Dialog(activity, android.R.style.Theme_Translucent_NoTitleBar);
+        dialog = new Dialog(activity, android.R.style.Theme_Translucent_NoTitleBar) {
+            @Override public void cancel() { requestClose(); }
+        };
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(outer);
         dialog.setCanceledOnTouchOutside(true);
@@ -313,6 +367,7 @@ final class AdvancedAudioBottomSheet {
         if (application != null) application.registerActivityLifecycleCallbacks(closer);
 
         dialog.setOnDismissListener(d -> {
+            rollback();
             if (lensSettleAnim != null) lensSettleAnim.cancel();
             AudioProfileStore.setAbBypass(false);
             AbLoopController.removeUiListener(abLoopListener);
@@ -347,7 +402,7 @@ final class AdvancedAudioBottomSheet {
         closeBtn.setContentDescription("Close");
         closeBtn.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            dismissAnimated();
+            requestClose();
         });
         bar.addView(closeBtn, new LinearLayout.LayoutParams(dp(36), dp(36)));
 
@@ -358,14 +413,13 @@ final class AdvancedAudioBottomSheet {
         saveTrackButton.setPadding(dp(14), dp(8), dp(14), dp(8));
         saveTrackButton.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            String saveKey = isRemoteTrack ? targetUrnStr : AudioProfileStore.getCurrentTrackUrn();
-            if (AudioProfileStore.saveProfileForTrack(saveKey, getEditingSettings())) {
-                refreshHeaderStatus();
-                toast(s("morphe_audio_saved_for_track_toast",
-                        "All settings (EQ, speed, effects, A–B loop) saved for this track"));
-            } else {
-                toast(s("morphe_audio_play_track_first", "Play a track first to save for track"));
+            if (editingUrn==null || editingUrn.isEmpty()) {
+                toast(s("morphe_audio_play_track_first","Play a track first"));
+                return;
             }
+            removeProfile=false;
+            trackOnly=!trackOnly;
+            refreshHeaderStatus();
         });
         saveTrackButton.setOnLongClickListener(v -> {
             String saveKey = isRemoteTrack ? targetUrnStr : AudioProfileStore.getCurrentTrackUrn();
@@ -376,12 +430,11 @@ final class AdvancedAudioBottomSheet {
                     s("morphe_audio_remove_track_msg",
                             "This track will revert to your global audio settings."),
                     () -> {
-                        AudioProfileStore.clearProfileForTrack(saveKey);
-                        if (isRemoteTrack) {
-                            draftSettings = AudioProfileStore.getProfileForTrackOrDefault(targetUrnStr);
-                        }
+                        removeProfile=true;
+                        trackOnly=false;
+                        applyEditingSettings(AudioProfileStore.getProfileForTrackOrDefault(null),true);
                         syncUiFromSnapshot(getEditingSettings(), true);
-                        toast(s("morphe_audio_track_removed", "Track profile removed"));
+                        refreshHeaderStatus();
                     }
             );
             return true;
@@ -398,12 +451,10 @@ final class AdvancedAudioBottomSheet {
         bar.addView(new View(activity), new LinearLayout.LayoutParams(0, 1, 1f));
 
         CircleVectorButton globalBtn = new CircleVectorButton(activity, true, Color.WHITE, ACCENT, blendArgb(ACCENT, Color.WHITE, .2f));
-        globalBtn.setContentDescription("Apply globally");
+        globalBtn.setContentDescription(vi()?"Lưu":"Save");
         globalBtn.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            AudioProfileStore.saveSettingsAsGlobal(getEditingSettings());
-            refreshHeaderStatus();
-            toast(s("morphe_audio_applied_globally", "Applied globally to all tracks"));
+            commitChanges();
         });
         bar.addView(globalBtn, new LinearLayout.LayoutParams(dp(36), dp(36)));
 
@@ -1150,44 +1201,6 @@ abCard.addView(abLoopOnlyRow);
         abCard.addView(abPassesSlider, sliderLp(6));
         col.addView(abCard, cardParams());
 
-        // ---- Card: Track Download / Audio Export ----
-        LinearLayout exportCard = makeCard();
-        exportCard.addView(makeText(s("morphe_audio_export_title", "Track Export"), 14, textPrimary, true));
-
-        LinearLayout btnRow = new LinearLayout(activity);
-        btnRow.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams brLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(42));
-        brLp.topMargin = dp(10);
-
-        TextView origBtn = makeText(s("morphe_audio_export_original", "Original"), 13, textPrimary, true);
-        origBtn.setGravity(Gravity.CENTER);
-        GradientDrawable origBg = rounded(bgButton, 14);
-        origBg.setStroke(dp(1), btnStroke);
-        origBtn.setBackground(origBg);
-        origBtn.setOnClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            beginOriginalDownload();
-        });
-
-        TextView procBtn = makeText(s("morphe_audio_export_processed", "Processed"), 13, Color.WHITE, true);
-        procBtn.setGravity(Gravity.CENTER);
-        GradientDrawable procBg = rounded(ACCENT, 14);
-        procBtn.setBackground(procBg);
-        procBtn.setOnClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            beginProcessedExportFlow();
-        });
-
-        LinearLayout.LayoutParams oLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-        oLp.rightMargin = dp(5);
-        LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-        pLp.leftMargin = dp(5);
-        btnRow.addView(origBtn, oLp);
-        btnRow.addView(procBtn, pLp);
-        exportCard.addView(btnRow, brLp);
-        col.addView(exportCard, cardParams());
-
         LinearLayout enhCard = makeCard();
         enhanceMasterSwitch = makeStyledSwitch();
         enhCard.addView(makeSwitchRow(
@@ -1268,7 +1281,8 @@ abCard.addView(abLoopOnlyRow);
                     s("morphe_audio_reset_msg",
                             "All EQ, Speed & Pitch, Effects, and Global profile settings will revert to defaults."),
                     () -> {
-                        AudioSettingsSnapshot def = AudioProfileStore.resetAllToDefaults();
+                        AudioSettingsSnapshot def = AudioSettingsSnapshot.defaults();
+                        applyEditingSettings(def,true);
                         syncUiFromSnapshot(def, true);
                         toast(s("morphe_audio_reset_toast", "All settings reset"));
                     }
@@ -1364,8 +1378,9 @@ abCard.addView(abLoopOnlyRow);
     }
 
     private void refreshHeaderStatus() {
-        boolean hasTrack = AudioProfileStore.hasProfileForTrack(
-                isRemoteTrack ? targetUrnStr : AudioProfileStore.getCurrentTrackUrn());
+        boolean hasTrack = trackOnly;
+        saveTrackButton.setText(removeProfile ? (vi()?"Xóa hồ sơ":"Remove profile") :
+                trackOnly ? (vi()?"Bài này":"This track") : (vi()?"Tất cả bài":"All tracks"));
         GradientDrawable saveBg = rounded(hasTrack ? (blendArgb(bgCard, ACCENT, .12f)) : bgButton, 18);
         saveBg.setStroke(dp(1), hasTrack ? ((ACCENT & 0xffffff) | 0xB8000000) : btnStroke);
         saveTrackButton.setBackground(saveBg);
@@ -1585,7 +1600,7 @@ abCard.addView(abLoopOnlyRow);
                     float dyEnd = ev.getRawY() - downRawY;
                     if (dragging && ev.getActionMasked() == MotionEvent.ACTION_UP
                             && (dyEnd > dp(90) || vy > 650f * density)) {
-                        dismissAnimated();
+                        requestClose();
                     } else if (dragging) {
                         sheetRoot.animate().translationY(0f).setDuration(200L)
                                 .setInterpolator(new OvershootInterpolator(0.75f)).start();
@@ -2290,43 +2305,12 @@ abCard.addView(abLoopOnlyRow);
         }
     }
 
-    private void beginOriginalDownload() {
-        AudioExportEngine.TrackSnapshot snap = isRemoteTrack
-                ? AudioExportEngine.captureForTargetTrack(targetUrnObj, targetTrackTitle, draftSettings)
-                : AudioExportEngine.captureCurrentTrackOnMain(activity);
-        AudioExportEngine.verifyTrackReadyAsync(activity, snap, new AudioExportEngine.PrepareCallback() {
-            @Override
-            public void onReady(AudioExportEngine.TrackSnapshot readySnap, AudioExportEngine.PreparedSource src) {
-                SafFolderPickerFragment.pickFolder(activity, new SafFolderPickerFragment.Callback() {
-                    @Override public void onFolderPicked(android.net.Uri treeUri) {
-                        AudioExportEngine.runOriginalExport(activity, readySnap, src, treeUri);
-                    }
-                    @Override public void onCancelled() {}
-                });
-            }
-            @Override public void onError(String message) {
-                toast(message);
-            }
-        });
+    static void download(Activity activity,Object urn,String title) {
+        new AdvancedAudioBottomSheet(activity,urn,urn.toString(),title).downloadOptions();
     }
 
-    private void beginProcessedExportFlow() {
-        AudioExportEngine.TrackSnapshot snap = isRemoteTrack
-                ? AudioExportEngine.captureForTargetTrack(targetUrnObj, targetTrackTitle, draftSettings)
-                : AudioExportEngine.captureCurrentTrackOnMain(activity);
-        AudioExportEngine.verifyTrackReadyAsync(activity, snap, new AudioExportEngine.PrepareCallback() {
-            @Override
-            public void onReady(AudioExportEngine.TrackSnapshot readySnap, AudioExportEngine.PreparedSource src) {
-                showProcessedExportOptionsDialog(readySnap, src);
-            }
-            @Override public void onError(String message) {
-                toast(message);
-            }
-        });
-    }
-
-    private void showProcessedExportOptionsDialog(AudioExportEngine.TrackSnapshot snap, AudioExportEngine.PreparedSource src) {
-        final AudioExportEngine.Format[] selFormat = {AudioExportEngine.Format.WAV};
+    private void downloadOptions() {
+        final AudioExportEngine.Format[] selFormat = {null};
         final int[] selBitDepth = {16};
         final int[] selBitrate = {320};
 
@@ -2334,28 +2318,12 @@ abCard.addView(abLoopOnlyRow);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(18), dp(12), dp(18), dp(8));
 
-        int srcSr = AudioDspProcessor.getActiveInputSampleRate();
-        TextView infoTxt = makeText(
-                sf("morphe_audio_export_source_sr_fmt", "Source sample rate: %1$.1f kHz", srcSr / 1000.0),
-                11.5f, textSecondary, false);
-        root.addView(infoTxt);
-
-        if (snap.settings.isAbLoopActive() && snap.settings.abPasses == AudioSettingsSnapshot.AB_PASSES_INFINITE) {
-            TextView note = makeText(
-                    s("morphe_audio_export_ab_inf_note", "A–B Loop is set to ∞ — exporting 1 pass."),
-                    11.5f, ACCENT_TEXT, false);
-            LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            nlp.topMargin = dp(4);
-            root.addView(note, nlp);
-        }
-
         // Format selector
         root.addView(makeDialogSectionLabel(s("morphe_audio_export_format", "Format")));
         LinearLayout fmtRow = makeChipRow();
-        TextView[] fmtChips = new TextView[3];
-        AudioExportEngine.Format[] fmts = {AudioExportEngine.Format.WAV, AudioExportEngine.Format.FLAC, AudioExportEngine.Format.MP3};
-        String[] fmtLabels = {"WAV", "FLAC", "MP3"};
+        TextView[] fmtChips = new TextView[4];
+        AudioExportEngine.Format[] fmts = {null, AudioExportEngine.Format.WAV, AudioExportEngine.Format.FLAC, AudioExportEngine.Format.MP3};
+        String[] fmtLabels = {"Original", "WAV", "FLAC", "MP3"};
 
         // Bit depth section (WAV: 16/24/32f, FLAC: 16/24)
         TextView depthLabel = makeDialogSectionLabel(s("morphe_audio_export_bit_depth", "Bit Depth"));
@@ -2376,8 +2344,8 @@ abCard.addView(abLoopOnlyRow);
         int[] rates = {128, 192, 256, 320};
 
         Runnable refreshStyles = () -> {
-            for (int i = 0; i < 3; i++) styleExportChip(fmtChips[i], selFormat[0] == fmts[i]);
-            boolean showDepth = selFormat[0] != AudioExportEngine.Format.MP3;
+            for (int i = 0; i < 4; i++) styleExportChip(fmtChips[i], selFormat[0] == fmts[i]);
+            boolean showDepth = selFormat[0] != null && selFormat[0] != AudioExportEngine.Format.MP3;
             depthLabel.setVisibility(showDepth ? View.VISIBLE : View.GONE);
             depthRow.setVisibility(showDepth ? View.VISIBLE : View.GONE);
             if (selFormat[0] == AudioExportEngine.Format.FLAC && selBitDepth[0] == 32) {
@@ -2392,13 +2360,14 @@ abCard.addView(abLoopOnlyRow);
             for (int i = 0; i < 4; i++) styleExportChip(brChips[i], selBitrate[0] == rates[i]);
         };
 
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             final int idx = i;
             fmtChips[i] = makeExportChip(fmtLabels[i], v -> {
                 selFormat[0] = fmts[idx];
                 refreshStyles.run();
             });
-            fmtRow.addView(fmtChips[i], chipLp(i == 0 ? 0 : dp(6)));
+            if (i == 0) root.addView(fmtChips[i],1,new LinearLayout.LayoutParams(-1,dp(40)));
+            else fmtRow.addView(fmtChips[i], chipLp(i == 1 ? 0 : dp(6)));
         }
         for (int i = 0; i < 3; i++) {
             final int idx = i;
@@ -2421,22 +2390,27 @@ abCard.addView(abLoopOnlyRow);
         int theme = dark ? android.R.style.Theme_DeviceDefault_Dialog_Alert
                 : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;
         AlertDialog dlg = new AlertDialog.Builder(activity, theme)
-                .setTitle(s("morphe_audio_export_dialog_title", "Export Processed Audio"))
+                .setTitle(vi()?"Tải tệp":"Download file")
                 .setView(root)
-                .setNegativeButton(s("morphe_audio_btn_cancel", "Cancel"), null)
-                .setPositiveButton(s("morphe_audio_export_btn_save", "Export"), (d, w) -> {
-                    AudioExportEngine.Options opts = new AudioExportEngine.Options(
-                            selFormat[0], selBitDepth[0], selBitrate[0]);
-                    SafFolderPickerFragment.pickFolder(activity, new SafFolderPickerFragment.Callback() {
-                        @Override public void onFolderPicked(android.net.Uri treeUri) {
-                            AudioExportEngine.runProcessedExport(activity, snap, src, treeUri, opts);
+                .setNegativeButton(android.R.string.cancel,null)
+                .setPositiveButton(vi()?"Lưu":"Save",(d,w) -> {
+                    AudioExportEngine.Options options = new AudioExportEngine.Options(
+                            selFormat[0],selBitDepth[0],selBitrate[0]);
+                    AudioExportEngine.TrackSnapshot snap = AudioExportEngine.captureForTargetTrack(
+                            targetUrnObj,targetTrackTitle,AudioSettingsSnapshot.defaults());
+                    AudioExportEngine.verifyTrackReadyAsync(activity,snap,new AudioExportEngine.PrepareCallback(){
+                        public void onReady(AudioExportEngine.TrackSnapshot track,AudioExportEngine.PreparedSource source) {
+                            if (activity.isFinishing() || activity.isDestroyed()) return;
+                            if (options.format == null) AudioExportEngine.runOriginalExport(activity,track,source);
+                            else AudioExportEngine.runConvertedExport(activity,track,source,options);
                         }
-                        @Override public void onCancelled() {}
+                        public void onError(String message) { toast(message); }
                     });
-                })
-                .create();
-        dlg.setOnShowListener(di -> styleAlertButtons(dlg));
+                }).create();
         dlg.show();
+        dlg.getWindow().setBackgroundDrawable(rounded(bgSurface,20));
+        dlg.getButton(-1).setTextColor(ACCENT);
+        dlg.getButton(-2).setTextColor(textPrimary);
     }
 
     private TextView makeDialogSectionLabel(String title) {

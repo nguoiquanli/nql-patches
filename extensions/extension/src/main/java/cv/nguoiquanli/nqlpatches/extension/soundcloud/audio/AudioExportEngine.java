@@ -462,7 +462,7 @@ final class AudioExportEngine {
 
     // ------------------------------------------------------------ Public Export Runners
 
-    static void runOriginalExport(Activity activity, TrackSnapshot snap, PreparedSource src, Uri treeUri) {
+    static void runOriginalExport(Activity activity, TrackSnapshot snap, PreparedSource src) {
         final AtomicBoolean cancelled = new AtomicBoolean(false);
         final ProgressUi ui = showProgressDialog(activity,
                 str(activity, "morphe_audio_exporting_original", "Saving original audio…"),
@@ -495,13 +495,8 @@ final class AudioExportEngine {
                 checkCancelled(cancelled);
 
                 String fileName = sanitizeFileName(snap.title) + ext;
-                Uri outUri = SafFolderPickerFragment.createDocumentInTree(activity, treeUri, mime, fileName);
-                if (outUri == null) {
-                    throw new IOException(str(activity, "morphe_audio_export_dir_err",
-                            "Could not create file in selected folder."));
-                }
-                copyFileToUri(activity, finalSource, outUri, cancelled, p -> ui.update(72 + Math.round(p * 0.28f)));
-                ui.done(fmt(activity, "morphe_audio_export_saved_fmt", "Saved: %1$s", fileName));
+                saveDocument(activity, finalSource, mime, fileName, ui, cancelled);
+                if (finalSource == tmpMux) tmpMux = null; else tmpRaw = null;
             } catch (CancelledException ce) {
                 ui.done(str(activity, "morphe_audio_export_cancelled", "Export cancelled"));
             } catch (Throwable t) {
@@ -514,10 +509,10 @@ final class AudioExportEngine {
         }, "morphe-export-original").start();
     }
 
-    static void runProcessedExport(Activity activity, TrackSnapshot snap, PreparedSource src, Uri treeUri, Options opt) {
+    static void runConvertedExport(Activity activity, TrackSnapshot snap, PreparedSource src, Options opt) {
         final AtomicBoolean cancelled = new AtomicBoolean(false);
         final ProgressUi ui = showProgressDialog(activity,
-                str(activity, "morphe_audio_exporting_processed", "Exporting processed audio…"),
+                "vi".equals(activity.getResources().getConfiguration().locale.getLanguage()) ? "Đang chuyển định dạng…" : "Converting audio…",
                 cancelled);
 
         new Thread(() -> {
@@ -546,26 +541,21 @@ final class AudioExportEngine {
                 tmpOut = File.createTempFile("morphe_out_", ext, cacheDir);
                 if (opt.format == Format.MP3) {
                     tmpWavForMp3 = File.createTempFile("morphe_mp3in_", ".wav", cacheDir);
-                    renderProcessedPipeline(tmpRaw, tmpWavForMp3, Format.WAV, 16, snap.settings,
+                    convertAudio(tmpRaw, tmpWavForMp3, Format.WAV, 16,
                             true, cancelled, p -> ui.update(28 + Math.round(p * 0.48f)));
                     checkCancelled(cancelled);
                     ui.update(78);
                     int ch = Math.max(1, Math.min(2, readWavChannels(tmpWavForMp3)));
                     Mp3StreamEncoder.encodeWavToMp3(tmpWavForMp3, tmpOut, opt.mp3BitrateKbps, ch);
                 } else {
-                    renderProcessedPipeline(tmpRaw, tmpOut, opt.format, opt.bitDepth, snap.settings,
+                    convertAudio(tmpRaw, tmpOut, opt.format, opt.bitDepth,
                             false, cancelled, p -> ui.update(28 + Math.round(p * 0.60f)));
                 }
                 checkCancelled(cancelled);
 
                 String fileName = sanitizeFileName(snap.title) + ext;
-                Uri outUri = SafFolderPickerFragment.createDocumentInTree(activity, treeUri, mime, fileName);
-                if (outUri == null) {
-                    throw new IOException(str(activity, "morphe_audio_export_dir_err",
-                            "Could not create file in selected folder."));
-                }
-                copyFileToUri(activity, tmpOut, outUri, cancelled, p -> ui.update(88 + Math.round(p * 0.12f)));
-                ui.done(fmt(activity, "morphe_audio_export_saved_fmt", "Saved: %1$s", fileName));
+                saveDocument(activity, tmpOut, mime, fileName, ui, cancelled);
+                tmpOut = null;
             } catch (CancelledException ce) {
                 ui.done(str(activity, "morphe_audio_export_cancelled", "Export cancelled"));
             } catch (Throwable t) {
@@ -579,7 +569,28 @@ final class AudioExportEngine {
         }, "morphe-export-processed").start();
     }
 
-    // ------------------------------------------------------------ Core Decode -> A-B Loop -> DSP -> WSOLA -> Encode
+    // Pick the destination only after the actual source extension is known.
+    private static void saveDocument(Activity activity, File file, String mime, String title,
+                                     ProgressUi progress, AtomicBoolean cancelled) {
+        MAIN.post(() -> {
+            dismissQuietly(progress.dialog);
+            if (cancelled.get()) { deleteQuietly(file); return; }
+            SafFolderPickerFragment.createFile(activity,mime,title,new SafFolderPickerFragment.Callback() {
+                public void onCancelled() { deleteQuietly(file); }
+                public void onFilePicked(Uri uri) {
+                    new Thread(() -> {
+                        boolean vi = "vi".equals(activity.getResources().getConfiguration().locale.getLanguage());
+                        try {
+                            copyFileToUri(activity,file,uri,cancelled,p -> {});
+                            progress.done(vi ? "Đã lưu tệp" : "File saved");
+                        } catch (Exception e) {
+                            progress.done(vi ? "Không thể lưu tệp" : "Could not save file");
+                        } finally { deleteQuietly(file); }
+                    },"nql-save-document").start();
+                }
+            });
+        });
+    }
 
     private interface FloatSink {
         void accept(double[] interleaved, int frames) throws IOException;
@@ -590,19 +601,17 @@ final class AudioExportEngine {
         void onProgress(float fraction);
     }
 
-    private static void renderProcessedPipeline(
+    private static void convertAudio(
             File srcMediaFile,
             File dstFile,
             Format outFormat,
             int bitDepth,
-            AudioSettingsSnapshot settings,
             boolean mp3RateGuard,
             AtomicBoolean cancelled,
             ProgressCallback progress
     ) throws IOException {
         MediaExtractor extractor = new MediaExtractor();
         MediaCodec codec = null;
-        File tmpLoopPcm = null;
         try {
             extractor.setDataSource(srcMediaFile.getAbsolutePath());
             int audioTrack = -1;
@@ -632,15 +641,6 @@ final class AudioExportEngine {
             codec = MediaCodec.createDecoderByType(mime);
             codec.configure(inFormat, null, null, 0);
             codec.start();
-
-            final AudioDspProcessor dsp = AudioDspProcessor.createOfflineInstance(sampleRate, channels);
-            final boolean useWsola = Math.abs(settings.speed - 1.0f) >= 0.001f || Math.abs(settings.pitch - 1.0f) >= 0.001f;
-            final WsolaEngine wsola = useWsola ? new WsolaEngine() : null;
-            if (wsola != null) {
-                wsola.configure(sampleRate, channels, 4);
-                wsola.setSpeed(settings.speed);
-                wsola.setPitch(settings.pitch);
-            }
 
             int outSampleRate = sampleRate;
             CubicResampler mp3Downsampler = null;
@@ -674,79 +674,7 @@ final class AudioExportEngine {
                 };
             }
 
-            final double[][] wsolaScratch = {new double[CHUNK_FRAMES * channels * 4]};
-            final double[][] rsScratch = {new double[CHUNK_FRAMES * channels * 4]};
-            final CubicResampler rsRef = mp3Downsampler;
-            final int chFinal = channels;
-
-            final FloatSink pipelineSink = new FloatSink() {
-                @Override
-                public void accept(double[] interleaved, int frames) throws IOException {
-                    if (frames <= 0) return;
-                    int kept = dsp.processOffline(interleaved, frames, chFinal, settings);
-                    if (kept <= 0) return;
-                    double[] curBuf = interleaved;
-                    int curFrames = kept;
-                    if (wsola != null) {
-                        int need = wsola.estimateMaxOfflineOutFrames(curFrames) * chFinal;
-                        if (wsolaScratch[0].length < need) wsolaScratch[0] = new double[need];
-                        curFrames = wsola.processOfflineDouble(curBuf, curFrames, wsolaScratch[0]);
-                        curBuf = wsolaScratch[0];
-                        if (curFrames <= 0) return;
-                    }
-                    if (rsRef != null) {
-                        int need = rsRef.estimateMaxOutFrames(curFrames) * chFinal;
-                        if (rsScratch[0].length < need) rsScratch[0] = new double[need];
-                        curFrames = rsRef.process(curBuf, curFrames, rsScratch[0]);
-                        curBuf = rsScratch[0];
-                    }
-                    if (curFrames > 0) sink.accept(curBuf, curFrames);
-                }
-
-                @Override
-                public void finish() throws IOException {
-                    if (wsola != null) {
-                        double[] drain = wsolaScratch[0];
-                        int n;
-                        while ((n = wsola.drainOfflineDouble(drain)) > 0) {
-                            double[] curBuf = drain;
-                            int curFrames = n;
-                            if (rsRef != null) {
-                                int need = rsRef.estimateMaxOutFrames(curFrames) * chFinal;
-                                if (rsScratch[0].length < need) rsScratch[0] = new double[need];
-                                curFrames = rsRef.process(curBuf, curFrames, rsScratch[0]);
-                                curBuf = rsScratch[0];
-                            }
-                            if (curFrames > 0) sink.accept(curBuf, curFrames);
-                        }
-                    }
-                    sink.finish();
-                }
-            };
-
-            boolean abActive = settings.isAbLoopActive();
-            long frameA = abActive ? Math.round((settings.abPointAMs / 1000.0) * sampleRate) : -1L;
-            long frameB = abActive ? Math.round((settings.abPointBMs / 1000.0) * sampleRate) : -1L;
-            boolean abOnly = abActive && settings.abLoopOnly;
-            int passes = abActive
-                    ? (settings.abPasses == AudioSettingsSnapshot.AB_PASSES_INFINITE ? 1 : settings.abPasses)
-                    : 1;
-            long loopLenFrames = abActive ? Math.max(0L, frameB - frameA) : 0L;
-            int cfFrames = 0;
-            if (abActive && passes > 1 && settings.abCrossfadeSec > 0f && loopLenFrames > 0L) {
-                long req = Math.round(settings.abCrossfadeSec * sampleRate);
-                cfFrames = (int) Math.min(req, (long) (loopLenFrames * 0.45));
-            }
-            if (abActive && passes >= 1 && loopLenFrames > 0L) {
-                tmpLoopPcm = File.createTempFile("morphe_ab_", ".f32", srcMediaFile.getParentFile());
-            }
-
-            final File loopFile = tmpLoopPcm;
-            RandomAccessFile loopRaf = loopFile != null ? new RandomAccessFile(loopFile, "rw") : null;
-            long loopFramesCaptured = 0L;
-            boolean loopEmitted = false;
-            long totalDecodedFrames = 0L;
-
+            double[] converted = new double[0];
             MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
             boolean inEos = false;
             boolean outEos = false;
@@ -803,43 +731,14 @@ final class AudioExportEngine {
                                     for (int i = 0; i < samples; i++) decodeBuf[i] = ob.getShort() / 32768.0;
                                 }
 
-                                if (!abActive) {
-                                    pipelineSink.accept(decodeBuf, frames);
+                                if (mp3Downsampler == null) {
+                                    sink.accept(decodeBuf,frames);
                                 } else {
-                                    long chunkStart = totalDecodedFrames;
-                                    long chunkEnd = chunkStart + frames;
-
-                                    if (!abOnly && chunkStart < frameA) {
-                                        int take = (int) Math.min(frames, frameA - chunkStart);
-                                        pipelineSink.accept(decodeBuf, take);
-                                    }
-
-                                    if (passes >= 1 && loopRaf != null && chunkEnd > frameA && chunkStart < frameB) {
-                                        int startIdx = (int) Math.max(0L, frameA - chunkStart);
-                                        int endIdx = (int) Math.min(frames, frameB - chunkStart);
-                                        int take = endIdx - startIdx;
-                                        if (take > 0) {
-                                            writeFloatFrames(loopRaf, decodeBuf, startIdx, take, channels);
-                                            loopFramesCaptured += take;
-                                        }
-                                    }
-
-                                    if (passes >= 1 && !loopEmitted && chunkEnd >= frameB && loopFramesCaptured > 0L) {
-                                        loopEmitted = true;
-                                        emitLoopedSection(loopRaf, loopFramesCaptured, channels, passes, cfFrames, cancelled, pipelineSink);
-                                    }
-
-                                    if (!abOnly && chunkEnd > frameB) {
-                                        int startIdx = (int) Math.max(0L, frameB - chunkStart);
-                                        int take = frames - startIdx;
-                                        if (take > 0) {
-                                            double[] tail = startIdx == 0 ? decodeBuf
-                                                    : Arrays.copyOfRange(decodeBuf, startIdx * channels, frames * channels);
-                                            pipelineSink.accept(tail, take);
-                                        }
-                                    }
+                                    int need = mp3Downsampler.estimateMaxOutFrames(frames)*channels;
+                                    if (converted.length<need) converted = new double[need];
+                                    int count = mp3Downsampler.process(decodeBuf,frames,converted);
+                                    if (count>0) sink.accept(converted,count);
                                 }
-                                totalDecodedFrames += frames;
                                 if (durationUs > 0L && info.presentationTimeUs > 0L) {
                                     progress.onProgress(Math.min(1f, (float) info.presentationTimeUs / durationUs));
                                 }
@@ -849,105 +748,14 @@ final class AudioExportEngine {
                     }
                 }
 
-                if (abActive && passes >= 1 && !loopEmitted && loopFramesCaptured > 0L && loopRaf != null) {
-                    emitLoopedSection(loopRaf, loopFramesCaptured, channels, passes, cfFrames, cancelled, pipelineSink);
-                }
-
-                pipelineSink.finish();
             } finally {
-                closeQuietly(loopRaf);
+                sink.finish();
             }
         } finally {
             try { if (codec != null) { codec.stop(); codec.release(); } } catch (Throwable ignored) {}
             try { extractor.release(); } catch (Throwable ignored) {}
-            deleteQuietly(tmpLoopPcm);
         }
     }
-
-    private static void emitLoopedSection(
-            RandomAccessFile loopRaf,
-            long totalFrames,
-            int channels,
-            int passes,
-            int cfFrames,
-            AtomicBoolean cancelled,
-            FloatSink sink
-    ) throws IOException {
-        if (passes <= 0 || totalFrames <= 0L) return;
-        int effCf = passes > 1 ? Math.min(cfFrames, (int) (totalFrames / 2L)) : 0;
-        int frameBytes = channels * 4;
-        byte[] byteBuf = new byte[CHUNK_FRAMES * frameBytes];
-        double[] work = new double[CHUNK_FRAMES * channels];
-
-        double[] headCf = effCf > 0 ? new double[effCf * channels] : null;
-        double[] tailCf = effCf > 0 ? new double[effCf * channels] : null;
-        if (effCf > 0) {
-            readFloatSlice(loopRaf, 0L, effCf, channels, headCf, byteBuf);
-            readFloatSlice(loopRaf, totalFrames - effCf, effCf, channels, tailCf, byteBuf);
-        }
-
-        double[] blend = effCf > 0 ? new double[effCf * channels] : null;
-
-        for (int p = 0; p < passes; p++) {
-            checkCancelled(cancelled);
-            long startFrame = (p == 0 || effCf == 0) ? 0L : effCf;
-            long endFrame = (p == passes - 1 || effCf == 0) ? totalFrames : (totalFrames - effCf);
-
-            loopRaf.seek(startFrame * frameBytes);
-            long rem = endFrame - startFrame;
-            while (rem > 0L) {
-                checkCancelled(cancelled);
-                int chunk = (int) Math.min(CHUNK_FRAMES, rem);
-                int bytes = chunk * frameBytes;
-                loopRaf.readFully(byteBuf, 0, bytes);
-                ByteBuffer bb = ByteBuffer.wrap(byteBuf, 0, bytes).order(ByteOrder.LITTLE_ENDIAN);
-                int nSamples = chunk * channels;
-                for (int i = 0; i < nSamples; i++) work[i] = bb.getFloat();
-                sink.accept(work, chunk);
-                rem -= chunk;
-            }
-
-            if (p < passes - 1 && effCf > 0) {
-                for (int f = 0; f < effCf; f++) {
-                    double t = (double) f / effCf;
-                    double gOut = Math.cos(t * Math.PI * 0.5);
-                    double gIn = Math.sin(t * Math.PI * 0.5);
-                    int base = f * channels;
-                    for (int c = 0; c < channels; c++) {
-                        blend[base + c] = tailCf[base + c] * gOut + headCf[base + c] * gIn;
-                    }
-                }
-                sink.accept(blend, effCf);
-            }
-        }
-    }
-
-    private static void writeFloatFrames(RandomAccessFile raf, double[] src, int startFrame, int frames, int ch) throws IOException {
-        int samples = frames * ch;
-        byte[] bytes = new byte[samples * 4];
-        ByteBuffer bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
-        int base = startFrame * ch;
-        for (int i = 0; i < samples; i++) bb.putFloat((float) src[base + i]);
-        raf.write(bytes);
-    }
-
-    private static void readFloatSlice(RandomAccessFile raf, long startFrame, int frames, int ch, double[] out, byte[] scratch) throws IOException {
-        int frameBytes = ch * 4;
-        raf.seek(startFrame * frameBytes);
-        long rem = frames;
-        int dstOff = 0;
-        while (rem > 0L) {
-            int chunk = (int) Math.min(scratch.length / frameBytes, rem);
-            int bytes = chunk * frameBytes;
-            raf.readFully(scratch, 0, bytes);
-            ByteBuffer bb = ByteBuffer.wrap(scratch, 0, bytes).order(ByteOrder.LITTLE_ENDIAN);
-            int samples = chunk * ch;
-            for (int i = 0; i < samples; i++) out[dstOff++] = bb.getFloat();
-            rem -= chunk;
-        }
-    }
-
-    // ------------------------------------------------------------ Auto-Streaming Fetch / Remux / WAV helpers
 
     private static void fetchSegmentsToFile(
             PreparedSource src, File out, AtomicBoolean cancelled, ProgressCallback progress

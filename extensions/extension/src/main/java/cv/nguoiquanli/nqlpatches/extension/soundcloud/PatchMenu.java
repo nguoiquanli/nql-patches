@@ -223,7 +223,9 @@ public final class PatchMenu {
             if (key.startsWith("cover")) MorphePrefs.putBoolean(key,on);
             else prefs.edit().putBoolean(key,on).apply();
             for (View v : dependents) setAvailable(v,on);
-            restart(c);
+            if (key.startsWith("cover")) restart(c);
+            else if ("home".equals(key)) refreshHome();
+            else MenuBridge.refreshControls();
         });
     }
     private static void setAvailable(View v, boolean enabled) {
@@ -268,6 +270,37 @@ public final class PatchMenu {
     }
 
     public static final class OptionsActivity extends Activity {
+        private String groupKey;
+        private Set<String> initial;
+        private boolean asked;
+        @Override public void finish() {
+            if (!asked && groupKey != null) {
+                asked = true;
+                Set<String> now = hidden(groupKey);
+                if (NAV.equals(groupKey)) {
+                    for (View bar : new ArrayList<>(bars)) if (bar != null && bar.isAttachedToWindow()) scanTabs(bar);
+                }
+                if (NAV.equals(groupKey) ? !now.containsAll(initial) : !now.equals(initial)) {
+                    show(dialog(this,tr("Restart SoundCloud?", "Khởi động lại SoundCloud?"))
+                            .setMessage(tr("Restart to refresh the affected screens. Playback will stop.",
+                                    "Khởi động lại để cập nhật các trang đã thay đổi. Nhạc đang phát sẽ dừng."))
+                            .setNegativeButton(tr("Later","Để sau"), (d,i) -> finish())
+                            .setOnCancelListener(d -> finish())
+                            .setPositiveButton(tr("Restart","Khởi động lại"), (d,i) -> {
+                                Intent launch = getPackageManager().getLaunchIntentForPackage(getPackageName());
+                                if (launch != null && launch.getComponent()!=null)
+                                    startActivity(Intent.makeRestartActivityTask(launch.getComponent()));
+                                finish();
+                            }));
+                    return;
+                }
+            }
+            super.finish();
+        }
+        @Override protected void onSaveInstanceState(android.os.Bundle state) {
+            if (initial != null) state.putStringArrayList("before",new ArrayList<>(initial));
+            super.onSaveInstanceState(state);
+        }
         @Override protected void attachBaseContext(Context base) {
             String lang = locale;
             if (lang != null && !lang.isEmpty()) {
@@ -283,6 +316,9 @@ public final class PatchMenu {
             init(c);
             night = getIntent().getBooleanExtra("night",true);
             int page = getIntent().getIntExtra("page",0);
+            groupKey = page==6 ? PLAYER : page==7 ? LIB : page==8 ? SET : page==9 ? NAV : null;
+            if (groupKey!=null) initial = new HashSet<>(state!=null && state.containsKey("before")
+                    ? state.getStringArrayList("before") : hidden(groupKey));
             setTitle(groupTitle(page));
             LinearLayout screen = new LinearLayout(c);
             screen.setOrientation(LinearLayout.VERTICAL);
@@ -336,7 +372,7 @@ public final class PatchMenu {
         if (value.equals(prefs.getString("homeTitle",""))) return;
         prefs.edit().putString("homeTitle",value).apply();
         row.setText(titleLabel());
-        restart(row.getContext());
+        refreshHome();
     }
     private static String titleLabel() {
         String value = prefs.getString("homeTitle","");
@@ -432,7 +468,7 @@ public final class PatchMenu {
     private static String groupTitle(int page) {
         switch (page) {
             case 1: return tr("Appearance","Giao diện");
-            case 2: return tr("Dynamic cover theme","Màu theo ảnh bìa");
+            case 2: return tr("Background color","Màu nền");
             case 3: return tr("Playback","Phát nhạc");
             case 4: return tr("Navigation and controls","Điều hướng và điều khiển");
             case 5: return tr("Menus","Trình đơn");
@@ -459,16 +495,13 @@ public final class PatchMenu {
         LinearLayout list = new LinearLayout(c);
         list.setOrientation(LinearLayout.VERTICAL);
         if (page == 0) {
-            if (hasTheme() || hasHome() || hasGlass() || hasVisualizer()) group(list,1);
-            if (hasCover()) group(list,2);
+            if (hasTheme() || hasCover() || hasHome() || hasGlass() || hasVisualizer()) group(list,1);
             if (hasAudio() || hasDismiss()) group(list,3);
             if (hasCast() || hasInbox() || hasNotifications() || hasTabs()) group(list,4);
             if (hasPlayerMenu() || hasLibrary() || hasSettings()) group(list,5);
         } else if (page == 1) {
+            if (hasTheme() || hasCover()) group(list,2);
             if (hasTheme()) {
-                TextView theme = row(c,tr("Background color","Màu nền"));
-                theme.setOnClickListener(v -> palette(c,false));
-                list.addView(theme,-1,-2);
                 if (android.os.Build.VERSION.SDK_INT >= 30) {
                     TextView accents=row(c,tr("Accent color","Màu nhấn"));
                     accents.setOnClickListener(v -> palette(c,true));
@@ -486,7 +519,14 @@ public final class PatchMenu {
             if (hasGlass()) group(list,10);
             if (hasVisualizer()) group(list,11);
         } else if (page == 2) {
+            if (hasTheme()) {
+                TextView theme = row(c,tr("Base color","Màu nền cơ bản"));
+                theme.setCompoundDrawablesRelativeWithIntrinsicBounds(null,null,arrow(c,false),null);
+                theme.setOnClickListener(v -> palette(c,false));
+                list.addView(theme,-1,-2);
+            }
             if (hasCover()) {
+                section(list,tr("Dynamic cover theme","Màu theo ảnh bìa"));
                 toggle(list,"cover",tr("Use cover colors","Dùng màu ảnh bìa"));
                 choose(list,"cover_style",tr("Gradient","Chuyển sắc"),
                     new String[]{"full","amoled","subtle"},new String[]{tr("Full","Toàn phần"),"AMOLED",tr("Subtle","Nhẹ")});
@@ -776,7 +816,7 @@ public final class PatchMenu {
         if (!bars.add(v)) return;
         init(v.getContext());
         v.post(() -> {
-            if (dismissEnabled()) MiniDismiss.install(v);
+            if (hasDismiss()) MiniDismiss.install(v);
             if (hasTabs()) {
                 scanTabs(v);
                 v.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob) -> scanTabs(view));
@@ -951,14 +991,31 @@ public final class PatchMenu {
             } catch (IllegalAccessException ignored) {}
         }
     }
+    private static final Set<View> homeRoots = Collections.newSetFromMap(new WeakHashMap<>());
+    private static final Map<View,CharSequence> originals = new WeakHashMap<>();
+    private static final Map<View,java.lang.ref.WeakReference<TextView>> extras = new WeakHashMap<>();
+    private static void refreshHome() {
+        for (View root : new ArrayList<>(homeRoots)) if (root!=null) home(root);
+    }
     public static void home(View root) {
         Context c=root.getContext();
         init(c);
-        if (!enabled("home")) return;
+        homeRoots.add(root);
         root.post(() -> {
             View toolbar=root.findViewById(id(c,"id","toolbar_id"));
             if (toolbar==null) toolbar=root.getRootView().findViewById(id(c,"id","toolbar_id"));
             if (toolbar==null) return;
+            if (!enabled("home")) {
+                if (originals.containsKey(toolbar)) {
+                    try { toolbar.getClass().getMethod("setTitle",CharSequence.class).invoke(toolbar,originals.remove(toolbar)); }
+                    catch (ReflectiveOperationException ignored) {}
+                }
+                java.lang.ref.WeakReference<TextView> extra = extras.remove(toolbar);
+                if (extra!=null && extra.get()!=null && toolbar instanceof ViewGroup)
+                    ((ViewGroup)toolbar).removeView(extra.get());
+                homeCaption = null;
+                return;
+            }
             String saved=prefs.getString("homeTitle","");
             String name=saved.isEmpty() ? label(c,"tab_home",tr("Home","Trang chủ")) : saved;
             homeCaption = name;
@@ -966,10 +1023,15 @@ public final class PatchMenu {
             titleBar.post(() -> sizeTitles(titleBar));
             try {
                 // The host Toolbar owns the title text appearance, insets and ellipsizing.
+                if (!originals.containsKey(toolbar)) originals.put(toolbar,
+                        (CharSequence)toolbar.getClass().getMethod("getTitle").invoke(toolbar));
                 toolbar.getClass().getMethod("setTitle",CharSequence.class).invoke(toolbar,name);
             } catch (ReflectiveOperationException ignored) {
                 if (!(toolbar instanceof ViewGroup)) return;
+                java.lang.ref.WeakReference<TextView> extra = extras.get(toolbar);
+                if (extra!=null && extra.get()!=null) { extra.get().setText(name); return; }
                 TextView title=row(c,name);
+                extras.put(toolbar,new java.lang.ref.WeakReference<>(title));
                 title.setTextSize(20);
                 title.setTypeface(Typeface.DEFAULT_BOLD);
                 ((ViewGroup)toolbar).addView(title,-2,-2);

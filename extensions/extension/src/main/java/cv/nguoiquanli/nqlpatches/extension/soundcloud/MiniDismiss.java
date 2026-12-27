@@ -185,7 +185,7 @@ final class MiniDismiss {
                 MiniDismiss.class.getClassLoader(), new Class<?>[]{Window.Callback.class},
                 (proxy, method, args) -> {
                     if ("dispatchTouchEvent".equals(method.getName()) && bar.isShown()
-                            && !LiquidGlassTabBar.isActive()
+                            && PatchMenu.dismissEnabled() && !LiquidGlassTabBar.isActive()
                             && gesture.touch(bar, (MotionEvent) args[0], original)) return true;
                     try { return method.invoke(original, args); }
                     catch (InvocationTargetException e) { throw e.getCause(); }
