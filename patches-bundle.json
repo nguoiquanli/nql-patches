@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-27T02:09:30",
-  "description": "## SoundCloud\n\n### Miniplayer\n- Keep the dismissed miniplayer hidden when SoundCloud refreshes its controls. Ignore stale playback callbacks from earlier swipes and retry Stop once if the session remains active but paused.\n- Restore the controls when playback starts again.\n\n### Appearance\n- Choose theme and accent colors with a hue slider, saturation and brightness panel, preset swatches, live preview, and editable HEX value. Dark backgrounds retain a brightness limit for readability.\n- Disable and dim the Home title editor while Show Home title is turned off. The saved title is preserved.\n\n### Patch options\n- Replaced the selection dialogs for player menu items, Library items, Settings items, and navigation tabs with dedicated pages. Each switch saves immediately. Turn a switch on to hide that item, then restart once to apply the changes.",
-  "download_url": "https://github.com/nguoiquanli/nql-patches/releases/download/v4.2.1/patches-4.2.1.mpp",
+  "created_at": "2026-12-27T02:46:14",
+  "description": "## SoundCloud\n\n- Split Liquid Glass and Audio visualizer into separate full-page editors under Appearance. Each page has a reset button with confirmation. Reset only affects that page and keeps saved presets.\n- Renamed Theme to Background color, added Pine, Cocoa and Indigo, centered the preset row when space allows and redrew the default-color arrow.\n- Removed the instructional heading and restart row from the item visibility pages. Switches still save immediately.\n- Updated swipe-down dismissal to target the visible track and the shared miniplayer pager after autoplay. Restore all hidden views when playback resumes to avoid blank pages when swiping between tracks.\n\n## Tuya Smart\n\n- Added **Hide AI reminders** under Privacy, enabled by default. Toggle it in **NQL Patches → Ads** without restarting.\n- Filter Weekly Task Reminder and recognized Tuya AI promotions posted by the app. Exclude ongoing, foreground-service, alarm, call, message and service notifications.",
+  "download_url": "https://github.com/nguoiquanli/nql-patches/releases/download/v4.2.2/patches-4.2.2.mpp",
   "signature_download_url": "",
   "public_key": "1nxcpGWYS4WCsaHCcKTuMRZgHMDb7nFHyYU2GF5vEC8=",
-  "version": "4.2.1"
+  "version": "4.2.2"
 }
