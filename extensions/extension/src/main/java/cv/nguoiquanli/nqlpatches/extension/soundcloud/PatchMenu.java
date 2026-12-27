@@ -139,6 +139,9 @@ public final class PatchMenu {
         v.setBackground(press());
         return v;
     }
+    private static final Set<View> settingsGroups=Collections.newSetFromMap(new WeakHashMap<View,Boolean>());
+    static void followSurface(View group) { settingsGroups.add(group); }
+    static boolean settingsGroup(View view) { return settingsGroups.contains(view); }
     public static View wrap(View original) {
         if (original == null) return null;
         Context c = original.getContext();
@@ -146,6 +149,7 @@ public final class PatchMenu {
         LinearLayout group = new LinearLayout(c);
         group.setOrientation(LinearLayout.VERTICAL);
         group.setBackgroundColor(background());
+        followSurface(group);
         TextView entry = row(c, title());
         entry.setPaddingRelative(dp(c,16),0,dp(c,16),0);
         entry.setTypeface(Typeface.DEFAULT_BOLD);
@@ -240,7 +244,9 @@ public final class PatchMenu {
         Activity a=(Activity)list.getContext();
         String ask=tr("Ask every time","Hỏi mỗi lần tải");
         String format=prefs.getString("saveFormat","");
-        TextView fmt=row(a,tr("Format","Định dạng")+"  ·  "+(format.isEmpty()?ask:format.equals("Original")?tr("Original","Bản gốc"):format));
+        String label=format.isEmpty()?ask:format.equals("Original")?tr("Original","Bản gốc"):
+            format.equals("MP3")?"MP3 "+prefs.getInt("saveRate",320)+" kbps":format+" "+prefs.getInt("saveDepth",16)+" bit";
+        TextView fmt=row(a,tr("Format","Định dạng")+"  ·  "+label);
         list.addView(fmt);
         fmt.setOnClickListener(v->show(dialog(a,tr("Format","Định dạng")).setItems(
             new String[]{ask,tr("Original","Bản gốc"),"WAV","FLAC","MP3"},(d,i)->{
@@ -572,7 +578,7 @@ public final class PatchMenu {
         if (page == 0) {
             if (hasTheme() || hasCover() || hasHome() || hasGlass() || hasVisualizer()) group(list,1);
             if (hasAudio() || hasDismiss()) group(list,3);
-            if (hasAudio() || hasPlayerMenu()) group(list,13);
+            if (id(c,"string","menu_download_file_lucida")!=0) group(list,13);
             if (hasCast() || hasInbox() || hasNotifications() || hasTabs()) group(list,4);
             if (hasPlayerMenu() || hasLibrary() || hasSettings()) group(list,5);
         } else if (page == 1) {

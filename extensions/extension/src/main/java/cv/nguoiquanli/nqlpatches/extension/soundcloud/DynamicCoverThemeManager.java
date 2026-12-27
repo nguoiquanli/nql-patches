@@ -667,7 +667,7 @@ public final class DynamicCoverThemeManager {
                 if (Color.alpha(argb) < 240) continue;
 
                 if (isDark) {
-                    if (EXPECTED_DARK_BG_COLORS.contains(argb) || isDarkFallbackSurface(argb)) {
+                    if (argb==PatchMenu.fixedSurface(0xff171717) || EXPECTED_DARK_BG_COLORS.contains(argb) || isDarkFallbackSurface(argb)) {
                         matchedBgStates.add(state);
                     }
                 } else {
@@ -1114,7 +1114,7 @@ public final class DynamicCoverThemeManager {
     private static boolean isColorMatch(int color, int role, boolean isDark) {
         if (role == ROLE_DIVIDER) return isDividerColor(color);
         if (Color.alpha(color) < 240) return false;
-        if (isDark && EXPECTED_DARK_BG_COLORS.contains(color)) return true;
+        if (isDark && (color==PatchMenu.fixedSurface(0) || color==dynamicSurface || EXPECTED_DARK_BG_COLORS.contains(color))) return true;
         if (!isDark && EXPECTED_LIGHT_SURFACE_COLORS.contains(color)) return true;
         double lum = WidgetPaletteExtractor.relativeLuminance(color);
         if (isDark) {
@@ -1790,6 +1790,7 @@ public final class DynamicCoverThemeManager {
             boolean isDialog,
             int[] tmpLoc
     ) {
+        if (PatchMenu.settingsGroup(view)) return ROLE_FULL_GRADIENT;
         if ("track_page_background".equals(entryName) || "player_track_page".equals(entryName)) {
             return ROLE_FULL_GRADIENT;
         }
@@ -1829,7 +1830,8 @@ public final class DynamicCoverThemeManager {
                 || parentCls.contains("ListView")
                 || parentCls.contains("Lazy");
 
-        boolean isHeaderName = entryName.contains("toolbar")
+        boolean isHeaderName = entryName.contains("tabs") || entryName.contains("tab_bar")
+                || entryName.contains("tab_layout") || entryName.contains("tab_strip") || entryName.contains("toolbar")
                 || entryName.contains("app_bar")
                 || entryName.contains("appbar")
                 || entryName.contains("header")
@@ -1837,7 +1839,7 @@ public final class DynamicCoverThemeManager {
                 || entryName.contains("topbar")
                 || entryName.contains("action_bar")
                 || entryName.contains("status_bar");
-        boolean isHeaderClass = viewCls.contains("Toolbar")
+        boolean isHeaderClass = viewCls.endsWith("TabLayout") || viewCls.endsWith("TabBar") || viewCls.contains("Toolbar")
                 || viewCls.contains("AppBar")
                 || viewCls.contains("CollapsingToolbar")
                 || viewCls.contains("ActionBar");
