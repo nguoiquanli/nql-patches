@@ -1020,7 +1020,7 @@ val dynamicCoverThemePatch = bytecodePatch(
 ) {
     compatibleWith(soundcloud)
     category(INTERFACE)
-    dependsOn(soundCloudMenuPatch)
+    dependsOn(soundCloudMenuPatch, playerStateObserverPatch)
 
     execute {
         installSoundCloudOption("Cover")

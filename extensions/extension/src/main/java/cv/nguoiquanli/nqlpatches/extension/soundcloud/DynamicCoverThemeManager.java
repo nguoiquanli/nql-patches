@@ -714,7 +714,7 @@ public final class DynamicCoverThemeManager {
     // ---- Palette transitions ----
 
     public static void onPaletteChanged(final WidgetPaletteExtractor.PaletteColors next) {
-        if (!enabledCached || !isEnabled() || MiniDismiss.closed()) return;
+        if (!enabledCached || !isEnabled() || blocked()) return;
         if (next == null) return;
         latestPalette = next;
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -725,7 +725,7 @@ public final class DynamicCoverThemeManager {
     }
 
     private static WidgetPaletteExtractor.PaletteColors resolveActivePalette() {
-        if (!enabledCached || MiniDismiss.closed()) return null;
+        if (!enabledCached || blocked()) return null;
         if (shouldWaitForPlayback() && !CoverPaletteTracker.hasExtractedPalette()) {
             return null;
         }
@@ -733,7 +733,7 @@ public final class DynamicCoverThemeManager {
     }
 
     private static void dispatchPaletteOnMain(WidgetPaletteExtractor.PaletteColors next) {
-        if (MiniDismiss.closed()) return;
+        if (blocked()) return;
         if (!enabledCached) return;
         Activity activity = resumedActivityRef != null ? resumedActivityRef.get() : null;
         if (activity == null || activity.isFinishing() || activity.isDestroyed() || !isEligibleActivity(activity)) {
@@ -2255,6 +2255,29 @@ public final class DynamicCoverThemeManager {
         }
     }
 
+    private static volatile boolean playing;
+    private static WeakReference<android.media.session.MediaSession> playingSession=new WeakReference<>(null);
+    private static boolean blocked() {
+        return MiniDismiss.closed() || (shouldWaitForPlayback() && !playing);
+    }
+    static void observePlayback(android.media.session.MediaSession session) {
+        if(session==null) return;
+        MAIN.post(()->{
+            try {
+                android.media.session.PlaybackState state=session.getController().getPlaybackState();
+                int code=state==null?0:state.getState();
+                boolean active=code==android.media.session.PlaybackState.STATE_PLAYING;
+                if (!active && playingSession.get()!=session) return;
+                if (active) playingSession=new WeakReference<>(session);
+                if (playing==active) return;
+                playing=active;
+                if (shouldWaitForPlayback()) syncPlayback();
+            } catch (RuntimeException ignored) {}
+        });
+    }
+    static void syncPlayback() {
+        if (blocked()) fadeToBase(); else resumeCover();
+    }
     static void resumeCover() {
         if (!enabledCached) return;
         WidgetPaletteExtractor.PaletteColors next=resolveActivePalette();
@@ -2271,7 +2294,7 @@ public final class DynamicCoverThemeManager {
         holder.transition(host,base);
         activeAnimator.addListener(new android.animation.AnimatorListenerAdapter(){
             @Override public void onAnimationEnd(android.animation.Animator a){
-                if(!MiniDismiss.closed() || activeAnimator!=a) return;
+                if(!blocked() || activeAnimator!=a) return;
                 hasActiveTheme=false;
                 updateSurface(0);
             }

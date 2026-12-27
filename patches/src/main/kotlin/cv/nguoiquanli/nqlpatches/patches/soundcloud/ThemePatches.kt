@@ -746,13 +746,7 @@ val soundCloudTabsPatch = bytecodePatch(
     }
 }
 
-val swipeToHideMiniPlayerPatch = bytecodePatch(
-    name = "Swipe down to hide miniplayer",
-    description = "Swipe down to dismiss the miniplayer and stop playback. The miniplayer returns when playback starts again.",
-    default = true,
-) {
-    compatibleWith(soundcloud)
-    category(INTERFACE)
+internal val playerStateObserverPatch = bytecodePatch {
     dependsOn(soundCloudMenuPatch)
     execute {
         // R8 moves the framework call between MediaSessionCompat and its implementation.
@@ -781,6 +775,18 @@ val swipeToHideMiniPlayerPatch = bytecodePatch(
             }
         }
         require(hooked) { "SoundCloud playback session not found" }
+    }
+}
+
+val swipeToHideMiniPlayerPatch = bytecodePatch(
+    name = "Swipe down to hide miniplayer",
+    description = "Swipe down to dismiss the miniplayer and stop playback. The miniplayer returns when playback starts again.",
+    default = true,
+) {
+    compatibleWith(soundcloud)
+    category(INTERFACE)
+    dependsOn(playerStateObserverPatch)
+    execute {
         installSoundCloudOption("Dismiss")
     }
 }

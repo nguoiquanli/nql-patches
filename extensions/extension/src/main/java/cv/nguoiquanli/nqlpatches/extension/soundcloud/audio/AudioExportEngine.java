@@ -542,11 +542,11 @@ final class AudioExportEngine {
                 if (opt.format == Format.MP3) {
                     tmpWavForMp3 = File.createTempFile("morphe_mp3in_", ".wav", cacheDir);
                     convertAudio(tmpRaw, tmpWavForMp3, Format.WAV, 16,
-                            true, cancelled, p -> ui.update(28 + Math.round(p * 48f)));
+                            true, cancelled, p -> ui.update(28 + Math.round(p * 28f)));
                     checkCancelled(cancelled);
-                    ui.update(78);
+                    ui.update(56);
                     int ch = Math.max(1, Math.min(2, readWavChannels(tmpWavForMp3)));
-                    Mp3StreamEncoder.encodeWavToMp3(tmpWavForMp3, tmpOut, opt.mp3BitrateKbps, ch);
+                    encodeWithProgress(tmpWavForMp3,tmpOut,opt.mp3BitrateKbps,ch,ui);
                 } else {
                     convertAudio(tmpRaw, tmpOut, opt.format, opt.bitDepth,
                             false, cancelled, p -> ui.update(28 + Math.round(p * 60f)));
@@ -582,8 +582,8 @@ final class AudioExportEngine {
                     new Thread(() -> {
                         boolean vi = "vi".equals(activity.getResources().getConfiguration().locale.getLanguage());
                         try {
-                            copyFileToUri(activity,file,uri,cancelled,p -> progress.update(90+Math.round(p*10)));
-                            progress.done(vi ? "Đã lưu tệp" : "File saved");
+                            copyFileToUri(activity,file,uri,cancelled,p -> progress.update(90+Math.round(p*9)));
+                            progress.complete(vi ? "Đã lưu tệp" : "File saved");
                         } catch (Exception e) {
                             progress.done(vi ? "Không thể lưu tệp" : "Could not save file");
                         } finally { deleteQuietly(file); }
@@ -915,6 +915,25 @@ final class AudioExportEngine {
         return "audio/mpeg";
     }
 
+    private static void encodeWithProgress(File wav,File mp3,int kbps,int channels,ProgressUi ui) throws IOException {
+        // Our PCM writer stores bytes per second at offset 28. jump3r writes CBR.
+        long rate;
+        try (RandomAccessFile input=new RandomAccessFile(wav,"r")) {
+            input.seek(28);
+            rate=Integer.reverseBytes(input.readInt());
+        }
+        long expected=Math.max(1L,(wav.length()-44)*kbps*125L/Math.max(1L,rate));
+        java.util.Timer timer=new java.util.Timer("nql-mp3-progress",true);
+        try {
+            timer.schedule(new java.util.TimerTask(){
+                @Override public void run(){
+                    ui.update(56+(int)Math.min(33L,34L*mp3.length()/expected));
+                }
+            },0L,400L);
+            Mp3StreamEncoder.encodeWavToMp3(wav,mp3,kbps,channels);
+        } finally { timer.cancel(); }
+    }
+
     private static int readWavChannels(File wav) {
         try (RandomAccessFile raf = new RandomAccessFile(wav, "r")) {
             raf.seek(22L);
@@ -1066,6 +1085,12 @@ final class AudioExportEngine {
             } catch(RuntimeException ignored) {}
         }
         void close(){try{manager.cancel(CHANNEL,id);}catch(RuntimeException ignored){}}
+        synchronized void complete(String message){
+            title=message;
+            post(100);
+            MAIN.postDelayed(this::close,1400L);
+            MAIN.post(()->android.widget.Toast.makeText(ctx,message,android.widget.Toast.LENGTH_SHORT).show());
+        }
         void done(String message){
             close();
             MAIN.post(()->android.widget.Toast.makeText(ctx,message,android.widget.Toast.LENGTH_SHORT).show());

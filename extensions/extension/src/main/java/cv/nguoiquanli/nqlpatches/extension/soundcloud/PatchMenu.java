@@ -25,7 +25,8 @@ public final class PatchMenu {
 
     // Each selected bytecode patch enables its own capability in the merged extension.
     public static void observePlayer(android.media.session.MediaSession session) {
-        MiniDismiss.observe(session);
+        if (hasDismiss()) MiniDismiss.observe(session);
+        if (hasCover()) DynamicCoverThemeManager.observePlayback(session);
     }
     public static boolean hasDismiss() { return false; }
     static boolean dismissEnabled() { return hasDismiss() && enabled("dismissMini"); }
@@ -128,7 +129,7 @@ public final class PatchMenu {
         return night ? baseSurface(0xff171717) : Color.WHITE;
     }
     private static int ink() { return night ? Color.WHITE : 0xff161616; }
-    private static TextView row(Context c, String text) {
+    private static TextView row(Context c, CharSequence text) {
         TextView v = new TextView(c);
         v.setText(text);
         v.setTextColor(ink());
@@ -246,15 +247,15 @@ public final class PatchMenu {
         String format=prefs.getString("saveFormat","");
         String label=format.isEmpty()?ask:format.equals("Original")?tr("Original","Bản gốc"):
             format.equals("MP3")?"MP3 "+prefs.getInt("saveRate",320)+" kbps":format+" "+prefs.getInt("saveDepth",16)+" bit";
-        TextView fmt=row(a,tr("Format","Định dạng")+"  ·  "+label);
+        TextView fmt=row(a,summary(tr("Format","Định dạng"),label));
         list.addView(fmt);
         fmt.setOnClickListener(v->show(dialog(a,tr("Format","Định dạng")).setItems(
-            new String[]{ask,tr("Original","Bản gốc"),"WAV","FLAC","MP3"},(d,i)->{
+            new String[]{ask,tr("Custom","Tùy chỉnh")},(d,i)->{
                 if (i==0) { prefs.edit().remove("saveFormat").apply(); a.recreate(); return; }
-                cv.nguoiquanli.nqlpatches.extension.soundcloud.audio.AdvancedAudioBottomSheet.configure(a,i-1);
+                cv.nguoiquanli.nqlpatches.extension.soundcloud.audio.AdvancedAudioBottomSheet.configure(a,Math.max(0,Arrays.asList("Original","WAV","FLAC","MP3").indexOf(format)));
             })));
         String tree=prefs.getString("saveTree","");
-        TextView loc=row(a,tr("Location","Vị trí lưu")+"  ·  "+(tree.isEmpty()?ask:android.net.Uri.parse(tree).getLastPathSegment()));
+        TextView loc=row(a,summary(tr("Location","Vị trí lưu"),tree.isEmpty()?ask:android.net.Uri.parse(tree).getLastPathSegment()));
         list.addView(loc);
         loc.setOnClickListener(v->show(dialog(a,tr("Location","Vị trí lưu")).setItems(
             new String[]{ask,tr("Choose folder","Chọn thư mục")},(d,i)->{
@@ -275,7 +276,8 @@ public final class PatchMenu {
             if ("cover".equals(key)) {
                 coverRows(list,list.indexOfChild(s)+1,on);
                 DynamicCoverThemeManager.refreshSettings((android.app.Application)c.getApplicationContext());
-            } else if (key.startsWith("cover")) restart(c);
+            } else if ("cover_wait".equals(key)) DynamicCoverThemeManager.syncPlayback();
+            else if (key.startsWith("cover")) restart(c);
             else if ("home".equals(key)) refreshHome();
             else MenuBridge.refreshControls();
         });
@@ -452,10 +454,17 @@ public final class PatchMenu {
         row.setText(titleLabel());
         refreshHome();
     }
-    private static String titleLabel() {
+    private static CharSequence summary(String title,String value) {
+        android.text.SpannableString text=new android.text.SpannableString(title+"\n"+value);
+        int start=title.length()+1;
+        text.setSpan(new android.text.style.RelativeSizeSpan(.85f),start,text.length(),33);
+        text.setSpan(new android.text.style.ForegroundColorSpan(night?0xb3ffffff:0xa6000000),start,text.length(),33);
+        return text;
+    }
+    private static CharSequence titleLabel() {
         String value = prefs.getString("homeTitle","");
-        return tr("Home title","Tiêu đề trang chủ") + "\n" +
-                (value.isEmpty() ? tr("Default","Mặc định") : value);
+        return summary(tr("Home title","Tiêu đề trang chủ"),
+                (value.isEmpty() ? tr("Default","Mặc định") : value));
     }
     private static Map<String,String> playerOptions(Context c) {
         Map<String,String> map = new LinkedHashMap<>();

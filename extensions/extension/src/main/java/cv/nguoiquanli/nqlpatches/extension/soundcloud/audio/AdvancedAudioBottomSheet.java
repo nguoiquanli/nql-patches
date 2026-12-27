@@ -2378,7 +2378,12 @@ abCard.addView(abLoopOnlyRow);
         LinearLayout fmtRow = makeChipRow();
         TextView[] fmtChips = new TextView[4];
         AudioExportEngine.Format[] fmts = {null, AudioExportEngine.Format.WAV, AudioExportEngine.Format.FLAC, AudioExportEngine.Format.MP3};
-        if (preset>=0) selFormat[0]=fmts[preset];
+        if (preset>=0) {
+            selFormat[0]=fmts[preset];
+            android.content.SharedPreferences settings=activity.getSharedPreferences("nql_soundcloud",0);
+            selBitDepth[0]=settings.getInt("saveDepth",16);
+            selBitrate[0]=settings.getInt("saveRate",320);
+        }
         String[] fmtLabels = {vi()?"Bản gốc":"Original", "WAV", "FLAC", "MP3"};
 
         // Bit depth section (WAV: 16/24/32f, FLAC: 16/24)
