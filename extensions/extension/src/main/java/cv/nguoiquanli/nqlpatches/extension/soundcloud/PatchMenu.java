@@ -237,7 +237,6 @@ public final class PatchMenu {
             list.addView(row(c,tr("Open the tab first","Hãy mở thẻ trước")));
             return;
         }
-        section(list,tr("Turn on to hide an item","Bật công tắc để ẩn mục tương ứng"));
         for (Map.Entry<String,String> item : items.entrySet()) {
             String id = item.getKey();
             Switch control = switchRow(list,item.getValue(),hidden(key).contains(id));
@@ -247,9 +246,6 @@ public final class PatchMenu {
                 prefs.edit().putStringSet(key,next).apply();
             });
         }
-        TextView apply = row(c,tr("Restart to apply changes","Khởi động lại để áp dụng"));
-        apply.setOnClickListener(v -> restart(c));
-        list.addView(apply,-1,-2);
     }
     private static Drawable arrow(Context c, boolean back) {
         int size = dp(c,24);
@@ -299,7 +295,23 @@ public final class PatchMenu {
             toolbar.setTitle(groupTitle(page));
             toolbar.setTitleTextColor(ink());
             screen.addView(toolbar,-1,dp(c,56));
-            screen.addView(options(c,page),new LinearLayout.LayoutParams(-1,0,1));
+            boolean editor = page == 10 || page == 11;
+            if (editor) {
+                String reset = tr("Reset","Khôi phục");
+                toolbar.getMenu().add(reset).setIcon(ColorPicker.resetIcon(c,ink()))
+                        .setOnMenuItemClickListener(item -> {
+                            show(dialog(c,groupTitle(page)).setMessage(tr(
+                                    "Restore default settings for this page? Saved presets will be kept.",
+                                    "Khôi phục mặc định cho trang này? Các mẫu đã lưu sẽ được giữ lại."))
+                                    .setNegativeButton(android.R.string.cancel,null)
+                                    .setPositiveButton(reset,(d,i) -> {
+                                        MorpheSettingsDialog.resetPage(page==10);
+                                        recreate();
+                                    }));
+                            return true;
+                        }).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+            }
+            screen.addView(editor ? MorpheSettingsDialog.page(this,page==10) : options(c,page),new LinearLayout.LayoutParams(-1,0,1));
             setContentView(screen);
         }
     }
@@ -428,6 +440,8 @@ public final class PatchMenu {
             case 7: return tr("Hide library items","Ẩn mục trong Thư viện");
             case 8: return tr("Hide settings items","Ẩn mục trong Cài đặt");
             case 9: return tr("Hide navigation tabs","Ẩn thẻ điều hướng");
+            case 10: return "Liquid Glass";
+            case 11: return tr("Audio visualizer","Phổ âm thanh");
             default: return title();
         }
     }
@@ -452,7 +466,7 @@ public final class PatchMenu {
             if (hasPlayerMenu() || hasLibrary() || hasSettings()) group(list,5);
         } else if (page == 1) {
             if (hasTheme()) {
-                TextView theme = row(c,tr("Theme","Giao diện"));
+                TextView theme = row(c,tr("Background color","Màu nền"));
                 theme.setOnClickListener(v -> palette(c,false));
                 list.addView(theme,-1,-2);
                 if (android.os.Build.VERSION.SDK_INT >= 30) {
@@ -469,18 +483,8 @@ public final class PatchMenu {
                 toggle(list,"home",tr("Show Home title","Hiện tiêu đề Trang chủ"),edit);
                 list.addView(edit,-1,-2);
             }
-            if (hasGlass() || hasVisualizer()) {
-                TextView more = row(c, hasGlass() && hasVisualizer() ?
-                    tr("Liquid Glass & audio visualizer","Liquid Glass và phổ âm thanh") :
-                    hasGlass() ? "Liquid Glass" : tr("Audio visualizer","Phổ âm thanh"));
-                more.setCompoundDrawablesRelativeWithIntrinsicBounds(null,null,arrow(c,false),null);
-                more.setCompoundDrawablePadding(dp(c,12));
-                more.setOnClickListener(v -> {
-                    Activity host = MorpheSettingsMenu.findActivity(c);
-                    if (host != null) MorpheSettingsDialog.show(host);
-                });
-                list.addView(more,-1,-2);
-            }
+            if (hasGlass()) group(list,10);
+            if (hasVisualizer()) group(list,11);
         } else if (page == 2) {
             if (hasCover()) {
                 toggle(list,"cover",tr("Use cover colors","Dùng màu ảnh bìa"));
@@ -535,9 +539,10 @@ public final class PatchMenu {
     private static void palette(Context c, boolean accent) {
         String key = accent ? "accent" : "dark";
         int saved = prefs.getInt(key,0);
-        int[] colors = {0,0xff000000,0xff161616,0xff102030,0xff241729};
+        int[] colors = {0,0xff000000,0xff161616,0xff102030,0xff241729,0xff102622,0xff2b1d19,0xff1c2037};
         String[] names = {tr("SoundCloud default","Mặc định SoundCloud"),"AMOLED",
                 tr("Graphite","Than chì"),tr("Blue","Xanh dương"),tr("Plum","Tím mận"),
+                tr("Pine","Xanh thông"),tr("Cocoa","Ca cao"),tr("Indigo","Chàm"),
                 tr("Custom","Tùy chỉnh")};
         if (accent) {
             boolean monet = android.os.Build.VERSION.SDK_INT >= 31;
@@ -555,7 +560,7 @@ public final class PatchMenu {
     }
     private static void choosePalette(Context c,String key,int saved,int[] colors,String[] names,boolean accent) {
         ColorPicker picker = new ColorPicker(c, saved, colors, names, accent, ink(), "vi".equals(locale));
-        AlertDialog d = show(dialog(c,accent ? tr("Accent color","Màu nhấn") : tr("Theme","Giao diện"))
+        AlertDialog d = show(dialog(c,accent ? tr("Accent color","Màu nhấn") : tr("Background color","Màu nền"))
                 .setView(picker).setNegativeButton(android.R.string.cancel,null)
                 .setPositiveButton(tr("Save","Lưu"),null));
         d.getButton(-1).setOnClickListener(v -> {

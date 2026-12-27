@@ -1624,7 +1624,7 @@ public final class LiquidGlassTabBar {
                     if (action == MotionEvent.ACTION_UP && crossed) {
                         if (PatchMenu.dismissEnabled()) {
                             resetMiniTransform(page);
-                            MiniDismiss.hide(bar, miniPlayerPill);
+                            MiniDismiss.hide(bar, page);
                             return true;
                         }
                         Object qm = QUEUE_MANAGER_REF.get();

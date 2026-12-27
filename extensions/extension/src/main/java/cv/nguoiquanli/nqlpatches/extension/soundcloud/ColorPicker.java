@@ -34,6 +34,8 @@ final class ColorPicker extends ScrollView {
         body.addView(preview,-1,dp(52));
         HorizontalScrollView presets = new HorizontalScrollView(c);
         LinearLayout chips = new LinearLayout(c);
+        presets.setFillViewport(true);
+        chips.setGravity(Gravity.CENTER);
         presets.addView(chips);
         body.addView(presets,-1,dp(56));
         for (int i=0;i<colors.length;i++) {
@@ -42,7 +44,8 @@ final class ColorPicker extends ScrollView {
             chip.setContentDescription(names[i]);
             chip.setGravity(Gravity.CENTER);
             chip.setTextColor(ink);
-            chip.setText(value==0 ? "↺" : value==1 ? "M" : "");
+            if (value==0) { chip.setForegroundGravity(Gravity.CENTER); chip.setForeground(resetIcon(c,contrast(resolve(value)))); }
+            else if (value==1) chip.setText("M");
             chip.setTextSize(19);
             GradientDrawable dot = new GradientDrawable();
             dot.setShape(GradientDrawable.OVAL);
@@ -78,6 +81,23 @@ final class ColorPicker extends ScrollView {
         select(saved,true);
     }
 
+    static android.graphics.drawable.Drawable resetIcon(Context c, int color) {
+        int size = Math.round(24*c.getResources().getDisplayMetrics().density);
+        Bitmap b = Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(b);
+        canvas.scale(size/24f,size/24f);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(color);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(2.5f);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        canvas.drawArc(5,5,19,19,158,292,false,p);
+        p.setStyle(Paint.Style.FILL);
+        Path arrow = new Path();
+        arrow.moveTo(2,4); arrow.lineTo(2,11); arrow.lineTo(9,11); arrow.close();
+        canvas.drawPath(arrow,p);
+        return new android.graphics.drawable.BitmapDrawable(c.getResources(),b);
+    }
     private int dp(int n) { return Math.round(n*getResources().getDisplayMetrics().density); }
     private int resolve(int value) {
         if (value==1 && android.os.Build.VERSION.SDK_INT>=31)

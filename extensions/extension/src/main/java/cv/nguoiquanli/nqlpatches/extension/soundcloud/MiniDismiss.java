@@ -16,7 +16,7 @@ import java.util.WeakHashMap;
 
 /** Dismiss the footer through the app-owned playback session. */
 final class MiniDismiss {
-    private static final WeakHashMap<View,WeakReference<View>> hidden = new WeakHashMap<>();
+    private static final WeakHashMap<View,Boolean> hidden = new WeakHashMap<>();
     private final Rect bounds = new Rect();
     private float x, y;
     private View target;
@@ -44,14 +44,15 @@ final class MiniDismiss {
         }
         public void onGlobalLayout() {
             if (watch != this || !dismissed) return;
-            WeakReference<View> ref = hidden.get(bar);
-            View view = ref == null ? null : ref.get();
-            if (view == null || !view.isAttachedToWindow()) {
-                View replacement = id == 0 ? null : bar.getRootView().findViewById(id);
-                if (replacement != null && replacement.isShown() &&
-                        replacement.getHeight() <= 110 * bar.getResources().getDisplayMetrics().density)
-                    conceal(bar,replacement);
-            } else if (view.getVisibility() == View.VISIBLE) view.setVisibility(View.INVISIBLE);
+            for (View view : hidden.keySet()) {
+                if (view != null && view.isAttachedToWindow() && view.getVisibility()==View.VISIBLE)
+                    view.setVisibility(View.INVISIBLE);
+            }
+            // A pager may keep the previous song attached while replacing the visible one.
+            if (id != 0 && bar.isShown()) {
+                View next = visibleFooter(bar,id);
+                if (next != null) conceal(bar,next);
+            }
         }
         public void onViewAttachedToWindow(View v) {}
         public void onViewDetachedFromWindow(View v) { if (watch == this) restoreAll(); }
@@ -84,7 +85,10 @@ final class MiniDismiss {
         if (watch != null) watch.close();
         watch = null;
         dismissed = false;
-        for (View bar : new java.util.ArrayList<>(hidden.keySet())) restore(bar);
+        for (View v : new java.util.ArrayList<>(hidden.keySet())) {
+            if (v != null && v.getVisibility()==View.INVISIBLE) v.setVisibility(View.VISIBLE);
+        }
+        hidden.clear();
     }
 
     static void hide(View bar, View footer) {
@@ -126,6 +130,15 @@ final class MiniDismiss {
 
     private static void conceal(View bar, View footer) {
         float dp = bar.getResources().getDisplayMetrics().density;
+        // Hide the shared pager, never just the first cached item from findViewById.
+        for (android.view.ViewParent p=footer.getParent();p instanceof View;p=p.getParent()) {
+            View host=(View)p;
+            if (host.getHeight()>120*dp || host==bar) break;
+            if (host.getClass().getName().contains("ViewPager")) {
+                footer=host;
+                break;
+            }
+        }
         while (footer.getParent() instanceof View) {
             View parent = (View) footer.getParent();
             if (parent == bar || parent.getHeight() > 110 * dp ||
@@ -133,16 +146,31 @@ final class MiniDismiss {
                     || parent.findViewById(bar.getId()) == bar) break;
             footer = parent;
         }
-        hidden.put(bar, new WeakReference<>(footer));
+        hidden.put(footer, Boolean.TRUE);
         footer.setVisibility(View.INVISIBLE);
     }
 
-    static boolean restore(View bar) {
-        WeakReference<View> ref = hidden.remove(bar);
-        View footer = ref == null ? null : ref.get();
-        if (footer == null || footer.getVisibility() != View.INVISIBLE) return false;
-        footer.setVisibility(View.VISIBLE);
-        return true;
+    private static View visibleFooter(View bar,int id) {
+        Rect rect = new Rect();
+        if (!bar.getGlobalVisibleRect(rect)) return null;
+        int top = rect.top;
+        float density = bar.getResources().getDisplayMetrics().density;
+        return findFooter(bar.getRootView(),id,top,density,rect);
+    }
+
+    private static View findFooter(View v,int id,int top,float density,Rect rect) {
+        if (v.getVisibility()!=View.VISIBLE || v.getAlpha()<.1f) return null;
+        if (v.getId()==id && v.getHeight()<=110*density && v.getGlobalVisibleRect(rect)
+                && rect.width()>=180*density && rect.bottom>=top-140*density
+                && rect.top<=top+12*density) return v;
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g=(android.view.ViewGroup)v;
+            for (int i=0;i<g.getChildCount();i++) {
+                View child=findFooter(g.getChildAt(i),id,top,density,rect);
+                if (child!=null) return child;
+            }
+        }
+        return null;
     }
 
     static void install(View bar) {
@@ -168,7 +196,7 @@ final class MiniDismiss {
                 if (window.getCallback() == original) window.setCallback(callback);
             }
             public void onViewDetachedFromWindow(View v) {
-                restore(v);
+                if (watch!=null && watch.bar==v) restoreAll();
                 gesture.target = null;
                 if (window.getCallback() == callback) window.setCallback(original);
             }
@@ -190,7 +218,7 @@ final class MiniDismiss {
             y = event.getY();
             if (bar.getGlobalVisibleRect(bounds) && y <= bounds.top && y >= bounds.top - 140 * dp) {
                 int id = bar.getResources().getIdentifier("footer_controls","id",bar.getContext().getPackageName());
-                View footer = id == 0 ? null : bar.getRootView().findViewById(id);
+                View footer = id == 0 ? null : visibleFooter(bar,id);
                 if (hit(footer) && footer.getHeight() <= dp * 110 && footer.getWidth() >= dp * 180)
                     target = footer;
             }

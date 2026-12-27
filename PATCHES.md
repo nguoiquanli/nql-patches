@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v4.2.1** (`main`) · **60 patches** across **3 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v4.2.1** (`main`) · **61 patches** across **3 apps** · back to [README](README.md)
 
 ---
 
@@ -68,6 +68,7 @@
 | **Disable Tuya analytics** | Turns off analytics and tracking. |
 | **GmsCore support** | Makes "Sign in with Google" work by signing in through microG RE (GmsCore) instead of Google Play services. Needs microG RE installed and signed in to a Google account. |
 | **Hide AI ask bar** | Removes the "How can I help?" Tuya AI bar above the navigation bar and at the bottom of device panels. |
+| **Hide AI reminders** | Filters Weekly Task Reminder and promotional notifications about Tuya AI. |
 | **Hide Explore tab** | Removes the Explore tab from the navigation bar. |
 | **Hide My Orders** | Removes the "My Orders" row from the Me tab. |
 | **Hide Nearby Devices popup** | Removes the "Access to Nearby Devices" popup that comes up when you open a device, and opens the panel without asking for the permission. It stays off until its switch in Settings is turned on. |

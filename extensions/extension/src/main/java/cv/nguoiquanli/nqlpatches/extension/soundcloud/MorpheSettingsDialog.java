@@ -217,7 +217,36 @@ final class MorpheSettingsDialog {
         }
     }
 
-    private MorpheSettingsDialog(Activity activity) {
+    static void resetPage(boolean glass) {
+        String prefix = glass ? "lg_" : "viz_";
+        android.content.SharedPreferences prefs = MorphePrefs.raw();
+        android.content.SharedPreferences.Editor edit = prefs.edit();
+        ArrayList<String> changed = new ArrayList<>();
+        for (String key : prefs.getAll().keySet()) {
+            if (key.startsWith(prefix) && !key.equals(prefix + "user_presets")) {
+                edit.remove(key);
+                changed.add(key);
+            }
+        }
+        edit.apply();
+        if (glass) LiquidGlassConfig.reload(); else VisualizerConfig.reload();
+        MorphePrefs.notifyBatchChanged(changed);
+    }
+
+    static View page(Activity activity, boolean glass) {
+        MorpheSettingsDialog host = new MorpheSettingsDialog(activity, true);
+        host.showPage(glass ? PAGE_LIQUID_GLASS : PAGE_VISUALIZER, false);
+        host.bodyContainer.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            public void onViewAttachedToWindow(View v) { MorphePrefs.addListener(host.prefListener); }
+            public void onViewDetachedFromWindow(View v) {
+                MorphePrefs.removeListener(host.prefListener);
+                host.stopAllPreviews();
+            }
+        });
+        return host.bodyContainer;
+    }
+
+    private MorpheSettingsDialog(Activity activity, boolean embedded) {
         this.activity = activity;
         MorphePrefs.init(activity);
         this.dark = MorpheSettingsMenu.isDarkTheme(activity);
@@ -231,6 +260,17 @@ final class MorpheSettingsDialog {
         this.subInk = dark ? 0xFF9E9EA8 : 0xFF63636B;
         this.dividerColor = dark ? 0x16FFFFFF : 0x12000000;
 
+        if (embedded) {
+            dialog = null;
+            backdrop = null;
+            backdropBg = null;
+            sheet = null;
+            titleView = new TextView(activity);
+            navBtn = new TextView(activity);
+            bodyContainer = new FrameLayout(activity);
+            bodyContainer.setBackgroundColor(bgColor);
+            return;
+        }
         this.dialog = new Dialog(activity, android.R.style.Theme_Translucent_NoTitleBar);
         this.dialog.setCanceledOnTouchOutside(true);
 
@@ -395,7 +435,7 @@ final class MorpheSettingsDialog {
 
     static void show(Activity activity) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
-        MorpheSettingsDialog instance = new MorpheSettingsDialog(activity);
+        MorpheSettingsDialog instance = new MorpheSettingsDialog(activity, false);
         instance.sheet.setTranslationY(instance.sheetHeight);
         instance.backdropBg.setAlpha(0);
         instance.dialog.show();
