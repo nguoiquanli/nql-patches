@@ -293,6 +293,7 @@ public final class DynamicCoverThemeManager {
 
     public static void init(Application app) {
         MorphePrefs.init(app);
+        if (app!=null && PatchMenu.hasDismiss()) MiniDismiss.initialize(app);
         boolean enabled = isEnabled();
         enabledCached = enabled;
         Log.i(TAG, "init: app=" + (app != null ? app.getClass().getName() : "null")
@@ -713,7 +714,7 @@ public final class DynamicCoverThemeManager {
     // ---- Palette transitions ----
 
     public static void onPaletteChanged(final WidgetPaletteExtractor.PaletteColors next) {
-        if (!enabledCached || !isEnabled()) return;
+        if (!enabledCached || !isEnabled() || MiniDismiss.closed()) return;
         if (next == null) return;
         latestPalette = next;
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -724,7 +725,7 @@ public final class DynamicCoverThemeManager {
     }
 
     private static WidgetPaletteExtractor.PaletteColors resolveActivePalette() {
-        if (!enabledCached) return null;
+        if (!enabledCached || MiniDismiss.closed()) return null;
         if (shouldWaitForPlayback() && !CoverPaletteTracker.hasExtractedPalette()) {
             return null;
         }
@@ -732,6 +733,7 @@ public final class DynamicCoverThemeManager {
     }
 
     private static void dispatchPaletteOnMain(WidgetPaletteExtractor.PaletteColors next) {
+        if (MiniDismiss.closed()) return;
         if (!enabledCached) return;
         Activity activity = resumedActivityRef != null ? resumedActivityRef.get() : null;
         if (activity == null || activity.isFinishing() || activity.isDestroyed() || !isEligibleActivity(activity)) {
@@ -2117,6 +2119,9 @@ public final class DynamicCoverThemeManager {
             }
 
             ThemeColors next = deriveThemeColors(palette, isDark);
+            transition(activity,next);
+        }
+        void transition(Activity activity, ThemeColors next) {
             boolean firstApply = (activeColors == null);
             activeColors = next;
 
@@ -2246,6 +2251,29 @@ public final class DynamicCoverThemeManager {
                 Log.i(TAG, "scan: " + activity.getClass().getSimpleName() + " targets=" + sz);
             }
         }
+    }
+
+    static void resumeCover() {
+        if (!enabledCached) return;
+        WidgetPaletteExtractor.PaletteColors next=resolveActivePalette();
+        if(next!=null) dispatchPaletteOnMain(next);
+    }
+    static void fadeToBase() {
+        latestPalette=null;
+        if (!enabledCached || !hasActiveTheme) return;
+        int bg=activeIsDark?PatchMenu.fixedSurface(0xff171717):0xfff2f2f7;
+        ThemeColors base=new ThemeColors(activeIsDark,false,bg,bg,bg,bg,bg,bg,bg,bg,toComposeAccent,0f);
+        Activity host=resumedActivityRef==null?null:resumedActivityRef.get();
+        ActivityThemeHolder holder=host==null?null:HOLDERS.get(host);
+        if (holder==null) {hasActiveTheme=false; updateSurface(0);return;}
+        holder.transition(host,base);
+        activeAnimator.addListener(new android.animation.AnimatorListenerAdapter(){
+            @Override public void onAnimationEnd(android.animation.Animator a){
+                if(!MiniDismiss.closed() || activeAnimator!=a) return;
+                hasActiveTheme=false;
+                updateSurface(0);
+            }
+        });
     }
 
     private static void startAnimator(final ActivityThemeHolder holder, int durationMs) {

@@ -2341,10 +2341,30 @@ abCard.addView(abLoopOnlyRow);
     }
 
     static void download(Activity activity,Object urn,String title) {
-        new AdvancedAudioBottomSheet(activity,urn,urn.toString(),title).downloadOptions();
+        AdvancedAudioBottomSheet sheet=new AdvancedAudioBottomSheet(activity,urn,urn.toString(),title);
+        android.content.SharedPreferences prefs=activity.getSharedPreferences("nql_soundcloud",0);
+        String fmt=prefs.getString("saveFormat","");
+        if (fmt.isEmpty()) sheet.downloadOptions(-1);
+        else sheet.startDownload(new AudioExportEngine.Options(fmt.equals("Original")?null:AudioExportEngine.Format.valueOf(fmt),
+                prefs.getInt("saveDepth",16),prefs.getInt("saveRate",320)));
     }
 
-    private void downloadOptions() {
+    public static void configure(Activity host,int preset) {
+        new AdvancedAudioBottomSheet(host,null,null,null).downloadOptions(preset);
+    }
+    private void startDownload(AudioExportEngine.Options options) {
+                    AudioExportEngine.TrackSnapshot snap = AudioExportEngine.captureForTargetTrack(
+                            targetUrnObj,targetTrackTitle,AudioSettingsSnapshot.defaults());
+                    AudioExportEngine.verifyTrackReadyAsync(activity,snap,new AudioExportEngine.PrepareCallback(){
+                        public void onReady(AudioExportEngine.TrackSnapshot track,AudioExportEngine.PreparedSource source) {
+                            if (activity.isFinishing() || activity.isDestroyed()) return;
+                            if (options.format == null) AudioExportEngine.runOriginalExport(activity,track,source);
+                            else AudioExportEngine.runConvertedExport(activity,track,source,options);
+                        }
+                        public void onError(String message) { toast(message); }
+                    });
+    }
+    private void downloadOptions(int preset) {
         final AudioExportEngine.Format[] selFormat = {null};
         final int[] selBitDepth = {16};
         final int[] selBitrate = {320};
@@ -2358,6 +2378,7 @@ abCard.addView(abLoopOnlyRow);
         LinearLayout fmtRow = makeChipRow();
         TextView[] fmtChips = new TextView[4];
         AudioExportEngine.Format[] fmts = {null, AudioExportEngine.Format.WAV, AudioExportEngine.Format.FLAC, AudioExportEngine.Format.MP3};
+        if (preset>=0) selFormat[0]=fmts[preset];
         String[] fmtLabels = {vi()?"Bản gốc":"Original", "WAV", "FLAC", "MP3"};
 
         // Bit depth section (WAV: 16/24/32f, FLAC: 16/24)
@@ -2438,16 +2459,12 @@ abCard.addView(abLoopOnlyRow);
                     dlg.dismiss();
                     AudioExportEngine.Options options = new AudioExportEngine.Options(
                             selFormat[0],selBitDepth[0],selBitrate[0]);
-                    AudioExportEngine.TrackSnapshot snap = AudioExportEngine.captureForTargetTrack(
-                            targetUrnObj,targetTrackTitle,AudioSettingsSnapshot.defaults());
-                    AudioExportEngine.verifyTrackReadyAsync(activity,snap,new AudioExportEngine.PrepareCallback(){
-                        public void onReady(AudioExportEngine.TrackSnapshot track,AudioExportEngine.PreparedSource source) {
-                            if (activity.isFinishing() || activity.isDestroyed()) return;
-                            if (options.format == null) AudioExportEngine.runOriginalExport(activity,track,source);
-                            else AudioExportEngine.runConvertedExport(activity,track,source,options);
-                        }
-                        public void onError(String message) { toast(message); }
-                    });
+                    if (preset>=0) {
+                        activity.getSharedPreferences("nql_soundcloud",0).edit()
+                            .putString("saveFormat",options.format==null?"Original":options.format.name())
+                            .putInt("saveDepth",options.bitDepth).putInt("saveRate",options.mp3BitrateKbps).apply();
+                        activity.recreate();
+                    } else startDownload(options);
         });
         styleExportChip(save,true);
         actions.addView(save,chipLp(dp(12)));
