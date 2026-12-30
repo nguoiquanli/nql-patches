@@ -232,3 +232,28 @@ val supportTab = cachedFlags("Hide Botslab cached support tab", "Filter the cons
     "Navigation", "Support")
 val secureTab = cachedFlags("Hide Botslab cached Secure+ entry", "Filter cached Secure+ tabs and the membership badge flag when present.",
     "Navigation", "Secure")
+
+private const val CHROME = "Lcv/nguoiquanli/nqlpatches/extension/botslab/HomeChrome;"
+
+private fun surface(title: String, details: String, group: String, action: String) =
+    bytecodePatch(name = title, description = details, default = true) {
+        compatibleWith(botslab)
+        category(group)
+        dependsOn(preferenceExtension)
+        execute {
+            val host = mutableClassDefBy("Lio/flutter/embedding/android/FlutterView;")
+            val attach = host.methods.singleOrNull {
+                it.name == "onAttachedToWindow" && it.parameterTypes.isEmpty() &&
+                    it.returnType == "V" && it.implementation != null
+            } ?: throw PatchException("Flutter host attachment not found")
+            attach.addInstructions(0, "invoke-static/range {p0 .. p0}, $CHROME->$action(Landroid/view/View;)V")
+        }
+    }
+
+val shop = surface("Hide Botslab Store button", "Mask the Store control on recognized Home navigation bars.", "Navigation", "shop")
+val support = surface("Hide Botslab Support button", "Mask the Support control on recognized Home navigation bars.", "Navigation", "support")
+val shield = surface("Hide Botslab Secure+ shortcut", "Mask the Secure+ shield in the new Home header.", "Toolbar", "shield")
+val inbox = surface("Hide Botslab Message Center shortcut", "Mask the Home inbox shortcut without changing push delivery.", "Toolbar", "inbox")
+val offers = surface("Hide Botslab drawer offers", "Mask the Offers row in the overseas drawer.", "Sidebar", "offers")
+val drawerOrders = surface("Hide Botslab drawer orders", "Mask the My Orders row in the overseas drawer.", "Sidebar", "orders")
+val upgrade = surface("Hide Botslab drawer upgrade", "Mask the Secure+ upgrade banner in the overseas drawer.", "Sidebar", "upgrade")

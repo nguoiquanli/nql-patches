@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v5.0.1** (`main`) · **86 patches** across **4 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v5.0.1** (`main`) · **93 patches** across **4 apps** · back to [README](README.md)
 
 ---
 
@@ -20,6 +20,10 @@
 | **Hide Botslab AI Lab tab** | Hide the AI Lab entry and its default bottom tab. |
 | **Hide Botslab AI services** | Remove the AI skills service entry from the profile page. |
 | **Hide Botslab Home notifications** | Disable the Home notification entry. Leave enabled in Botslab if you rely on this shortcut. |
+| **Hide Botslab Message Center shortcut** | Mask the Home inbox shortcut without changing push delivery. |
+| **Hide Botslab Secure+ shortcut** | Mask the Secure+ shield in the new Home header. |
+| **Hide Botslab Store button** | Mask the Store control on recognized Home navigation bars. |
+| **Hide Botslab Support button** | Mask the Support control on recognized Home navigation bars. |
 | **Hide Botslab activity tab** | Remove the activity tab from bottom navigation. This hides access to the event feed. |
 | **Hide Botslab add scene shortcut** | Remove the scene shortcut from the Home add menu. |
 | **Hide Botslab cached Secure+ entry** | Filter cached Secure+ tabs and the membership badge flag when present. |
@@ -27,6 +31,9 @@
 | **Hide Botslab cached support tab** | Filter the consumer tab in cached Flutter tab lists when present. |
 | **Hide Botslab compact view** | Disable the small device view on Home. |
 | **Hide Botslab device AI store** | Disable AI shop entries in local device capability profiles. |
+| **Hide Botslab drawer offers** | Mask the Offers row in the overseas drawer. |
+| **Hide Botslab drawer orders** | Mask the My Orders row in the overseas drawer. |
+| **Hide Botslab drawer upgrade** | Mask the Secure+ upgrade banner in the overseas drawer. |
 | **Hide Botslab extended warranty** | Remove the extended warranty offer in camera settings. |
 | **Hide Botslab inline ads** | Suppress Qihoo native ad placements inside content. |
 | **Hide Botslab interstitial ads** | Suppress Qihoo interstitial ads without changing rewarded video. |

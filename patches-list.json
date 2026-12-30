@@ -805,6 +805,122 @@
       "options": []
     },
     {
+      "name": "Hide Botslab Message Center shortcut",
+      "description": "Mask the Home inbox shortcut without changing push delivery.",
+      "default": true,
+      "category": "Toolbar",
+      "compatiblePackages": [
+        {
+          "packageName": "com.visualworld.cloudsmart",
+          "name": "Botslab",
+          "description": null,
+          "apkFileType": null,
+          "appIconColor": "#247AFF",
+          "signatures": [
+            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": null,
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Hide Botslab Secure+ shortcut",
+      "description": "Mask the Secure+ shield in the new Home header.",
+      "default": true,
+      "category": "Toolbar",
+      "compatiblePackages": [
+        {
+          "packageName": "com.visualworld.cloudsmart",
+          "name": "Botslab",
+          "description": null,
+          "apkFileType": null,
+          "appIconColor": "#247AFF",
+          "signatures": [
+            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": null,
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Hide Botslab Store button",
+      "description": "Mask the Store control on recognized Home navigation bars.",
+      "default": true,
+      "category": "Navigation",
+      "compatiblePackages": [
+        {
+          "packageName": "com.visualworld.cloudsmart",
+          "name": "Botslab",
+          "description": null,
+          "apkFileType": null,
+          "appIconColor": "#247AFF",
+          "signatures": [
+            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": null,
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Hide Botslab Support button",
+      "description": "Mask the Support control on recognized Home navigation bars.",
+      "default": true,
+      "category": "Navigation",
+      "compatiblePackages": [
+        {
+          "packageName": "com.visualworld.cloudsmart",
+          "name": "Botslab",
+          "description": null,
+          "apkFileType": null,
+          "appIconColor": "#247AFF",
+          "signatures": [
+            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": null,
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Hide Botslab activity tab",
       "description": "Remove the activity tab from bottom navigation. This hides access to the event feed.",
       "default": true,
@@ -983,6 +1099,93 @@
       "description": "Disable AI shop entries in local device capability profiles.",
       "default": true,
       "category": "Promotions",
+      "compatiblePackages": [
+        {
+          "packageName": "com.visualworld.cloudsmart",
+          "name": "Botslab",
+          "description": null,
+          "apkFileType": null,
+          "appIconColor": "#247AFF",
+          "signatures": [
+            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": null,
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Hide Botslab drawer offers",
+      "description": "Mask the Offers row in the overseas drawer.",
+      "default": true,
+      "category": "Sidebar",
+      "compatiblePackages": [
+        {
+          "packageName": "com.visualworld.cloudsmart",
+          "name": "Botslab",
+          "description": null,
+          "apkFileType": null,
+          "appIconColor": "#247AFF",
+          "signatures": [
+            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": null,
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Hide Botslab drawer orders",
+      "description": "Mask the My Orders row in the overseas drawer.",
+      "default": true,
+      "category": "Sidebar",
+      "compatiblePackages": [
+        {
+          "packageName": "com.visualworld.cloudsmart",
+          "name": "Botslab",
+          "description": null,
+          "apkFileType": null,
+          "appIconColor": "#247AFF",
+          "signatures": [
+            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": null,
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Hide Botslab drawer upgrade",
+      "description": "Mask the Secure+ upgrade banner in the overseas drawer.",
+      "default": true,
+      "category": "Sidebar",
       "compatiblePackages": [
         {
           "packageName": "com.visualworld.cloudsmart",
