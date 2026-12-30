@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v5.0.0** (`main`) · **82 patches** across **4 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v5.0.0** (`main`) · **86 patches** across **4 apps** · back to [README](README.md)
 
 ---
 
@@ -22,6 +22,9 @@
 | **Hide Botslab Home notifications** | Disable the Home notification entry. Leave enabled in Botslab if you rely on this shortcut. |
 | **Hide Botslab activity tab** | Remove the activity tab from bottom navigation. This hides access to the event feed. |
 | **Hide Botslab add scene shortcut** | Remove the scene shortcut from the Home add menu. |
+| **Hide Botslab cached Secure+ entry** | Filter cached Secure+ tabs and the membership badge flag when present. |
+| **Hide Botslab cached store tabs** | Filter store entries in cached Flutter tab lists when present. |
+| **Hide Botslab cached support tab** | Filter the consumer tab in cached Flutter tab lists when present. |
 | **Hide Botslab compact view** | Disable the small device view on Home. |
 | **Hide Botslab device AI store** | Disable AI shop entries in local device capability profiles. |
 | **Hide Botslab extended warranty** | Remove the extended warranty offer in camera settings. |
@@ -29,6 +32,7 @@
 | **Hide Botslab interstitial ads** | Suppress Qihoo interstitial ads without changing rewarded video. |
 | **Hide Botslab membership reminders** | Filter locally cached purchase and renewal prompt flags. Server-rendered offers may remain. |
 | **Hide Botslab multi-view shortcut** | Disable multi-camera preview on Home. |
+| **Hide Botslab orders** | Hide the Orders entry in the user profile without changing order history. |
 | **Hide Botslab profile ads** | Hide the folded banner and advertising link on the profile page. |
 | **Hide Botslab store tab** | Remove the store entry from main navigation. |
 | **Hide Botslab support button** | Hide the support shortcut at the top of Home. |

@@ -170,14 +170,15 @@ val deviceStore = resourcePatch(
 private const val PREFS = "Lio/flutter/plugins/sharedpreferences/"
 private const val FILTER = "Lcv/nguoiquanli/nqlpatches/extension/botslab/PromoPreferences;"
 
-val membership = bytecodePatch(
-    name = "Hide Botslab membership reminders",
-    description = "Filter locally cached purchase and renewal prompt flags. Server-rendered offers may remain.",
-    default = true,
-) {
-    compatibleWith(botslab)
-    category("Promotions")
+private val preferenceExtension = bytecodePatch {
     extendWith("extensions/extension.mpe")
+}
+
+private fun cachedFlags(title: String, details: String, group: String, handler: String) =
+    bytecodePatch(name = title, description = details, default = true) {
+    compatibleWith(botslab)
+    category(group)
+    dependsOn(preferenceExtension)
     execute {
         var hooked = 0
         classDefForEach { cls ->
@@ -195,7 +196,7 @@ val membership = bytecodePatch(
                         .asReversed().forEach { (index, instruction) ->
                             val reg = (instruction as OneRegisterInstruction).registerA
                             method.addInstructions(index, """
-                                invoke-static/range {v$reg .. v$reg}, $FILTER->filter(Ljava/util/Map;)Ljava/util/Map;
+                                invoke-static/range {v$reg .. v$reg}, $FILTER->filter$handler(Ljava/util/Map;)Ljava/util/Map;
                                 move-result-object v$reg
                             """.trimIndent())
                             hooked++
@@ -203,7 +204,7 @@ val membership = bytecodePatch(
                 } else if (asyncOptions && params[0] == "Ljava/lang/String;" &&
                     method.returnType == "Ljava/lang/Boolean;" && impl.registerCount > 3) {
                     method.addInstructionsWithLabels(0, """
-                        invoke-static/range {p1 .. p1}, $FILTER->suppress(Ljava/lang/String;)Z
+                        invoke-static/range {p1 .. p1}, $FILTER->suppress$handler(Ljava/lang/String;)Z
                         move-result v0
                         if-eqz v0, :original
                         sget-object v0, Ljava/lang/Boolean;->FALSE:Ljava/lang/Boolean;
@@ -219,3 +220,15 @@ val membership = bytecodePatch(
 
 val homeBell = hide("Hide Botslab Home notifications", "Disable the Home notification entry. Leave enabled in Botslab if you rely on this shortcut.",
     "Toolbar", "home_screen", "home_notification")
+
+val orders = hide("Hide Botslab orders", "Hide the Orders entry in the user profile without changing order history.",
+    "Sidebar", "user_profile_screen", "my_order")
+
+val membership = cachedFlags("Hide Botslab membership reminders", "Filter locally cached purchase and renewal prompt flags. Server-rendered offers may remain.",
+    "Promotions", "Membership")
+val mallTabs = cachedFlags("Hide Botslab cached store tabs", "Filter store entries in cached Flutter tab lists when present.",
+    "Navigation", "Mall")
+val supportTab = cachedFlags("Hide Botslab cached support tab", "Filter the consumer tab in cached Flutter tab lists when present.",
+    "Navigation", "Support")
+val secureTab = cachedFlags("Hide Botslab cached Secure+ entry", "Filter cached Secure+ tabs and the membership badge flag when present.",
+    "Navigation", "Secure")
