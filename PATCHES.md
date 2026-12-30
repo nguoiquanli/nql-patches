@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v5.0.0** (`main`) · **86 patches** across **4 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v5.0.0** (`main`) · **87 patches** across **4 apps** · back to [README](README.md)
 
 ---
 
@@ -36,6 +36,7 @@
 | **Hide Botslab profile ads** | Hide the folded banner and advertising link on the profile page. |
 | **Hide Botslab store tab** | Remove the store entry from main navigation. |
 | **Hide Botslab support button** | Hide the support shortcut at the top of Home. |
+| **Use classic Botslab overseas layout** | Use the older Home, drawer and camera layout to avoid the redesigned Secure+ header and promotional drawer. Deselect to retain the new UI. |
 
 ---
 

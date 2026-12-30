@@ -66,7 +66,7 @@ public final class PromoPreferences {
                 home |= id.equals("home_tab");
                 if (!hide(id, group)) kept.put(item);
             }
-            if (!home || kept.length() == list.length() || kept.length() < 2) return source;
+            if (!home || kept.length() == list.length()) return source;
             return config == null ? kept.toString() : config.put("tabPageConfigs", kept).toString();
         } catch (JSONException ignored) {
             return source;
