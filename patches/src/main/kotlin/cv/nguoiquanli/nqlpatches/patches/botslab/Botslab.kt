@@ -232,26 +232,3 @@ val supportTab = cachedFlags("Hide Botslab cached support tab", "Filter the cons
     "Navigation", "Support")
 val secureTab = cachedFlags("Hide Botslab cached Secure+ entry", "Filter cached Secure+ tabs and the membership badge flag when present.",
     "Navigation", "Secure")
-
-// Both the Android host and Flutter select the overseas UI. The bottom navigation
-// has its own selector and must remain independent of this layout choice.
-val classic = resourcePatch(
-    name = "Use classic Botslab overseas layout",
-    description = "Use the older Home, drawer and camera layout to avoid the redesigned Secure+ header and promotional drawer. Deselect to retain the new UI.",
-    default = true,
-) {
-    compatibleWith(botslab)
-    category("Interface")
-    execute {
-        val host = get("assets/botslab_support_config.json")
-        val flutter = get("assets/flutter_assets/packages/service_common/assets/target_config_botslab.yaml")
-        val json = host.readText()
-        val yaml = flutter.readText()
-        val hostKey = Regex("""("oversea_new_ui"\s*:\s*)(true|false)""")
-        val flutterKey = Regex("""(?m)^( +oversea_new_ui: *)(true|false)(?= *(?:#.*)?$)""")
-        if (hostKey.findAll(json).count() != 1 || flutterKey.findAll(yaml).count() != 1)
-            throw PatchException("Cannot identify both Botslab overseas layout selectors")
-        host.writeText(hostKey.replace(json) { it.groupValues[1] + "false" })
-        flutter.writeText(flutterKey.replace(yaml) { it.groupValues[1] + "false" })
-    }
-}

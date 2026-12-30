@@ -2401,35 +2401,6 @@
         }
       ],
       "options": []
-    },
-    {
-      "name": "Use classic Botslab overseas layout",
-      "description": "Use the older Home, drawer and camera layout to avoid the redesigned Secure+ header and promotional drawer. Deselect to retain the new UI.",
-      "default": true,
-      "category": "Interface",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": null,
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": null,
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
     }
   ]
 }
