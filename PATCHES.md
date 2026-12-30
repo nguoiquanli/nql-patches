@@ -1,6 +1,37 @@
 # Patches
 
-> Generated from `patches-list.json` — **v4.3.0** (`main`) · **62 patches** across **3 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v4.3.0** (`main`) · **82 patches** across **4 apps** · back to [README](README.md)
+
+---
+
+## Botslab (com.visualworld.cloudsmart)
+
+<img src=".github/assets/apps/com.visualworld.cloudsmart.png" width="48" height="48" alt="">
+
+**Supported versions:** `Any · checked at patch time`
+
+| Patch | Details |
+|---|---|
+| **Disable Botslab Facebook app events** | Disable automatic Facebook SDK event logging. |
+| **Disable Botslab Firebase Analytics** | Deactivate Firebase Analytics without disabling push notifications. |
+| **Disable Botslab review prompts** | Disable remote rating campaigns for Amazon and the online store. |
+| **Disable Botslab splash ads** | Turn off the Botslab splash ad flag without skipping startup or onboarding. |
+| **Disable Botslab usage reporting** | Skip Qihoo page, usage, ad impression and app activity reports. |
+| **Hide Botslab AI Lab tab** | Hide the AI Lab entry and its default bottom tab. |
+| **Hide Botslab AI services** | Remove the AI skills service entry from the profile page. |
+| **Hide Botslab Home notifications** | Disable the Home notification entry. Leave enabled in Botslab if you rely on this shortcut. |
+| **Hide Botslab activity tab** | Remove the activity tab from bottom navigation. This hides access to the event feed. |
+| **Hide Botslab add scene shortcut** | Remove the scene shortcut from the Home add menu. |
+| **Hide Botslab compact view** | Disable the small device view on Home. |
+| **Hide Botslab device AI store** | Disable AI shop entries in local device capability profiles. |
+| **Hide Botslab extended warranty** | Remove the extended warranty offer in camera settings. |
+| **Hide Botslab inline ads** | Suppress Qihoo native ad placements inside content. |
+| **Hide Botslab interstitial ads** | Suppress Qihoo interstitial ads without changing rewarded video. |
+| **Hide Botslab membership reminders** | Filter locally cached purchase and renewal prompt flags. Server-rendered offers may remain. |
+| **Hide Botslab multi-view shortcut** | Disable multi-camera preview on Home. |
+| **Hide Botslab profile ads** | Hide the folded banner and advertising link on the profile page. |
+| **Hide Botslab store tab** | Remove the store entry from main navigation. |
+| **Hide Botslab support button** | Hide the support shortcut at the top of Home. |
 
 ---
 
