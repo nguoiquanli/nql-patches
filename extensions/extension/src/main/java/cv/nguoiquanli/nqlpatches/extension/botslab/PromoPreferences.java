@@ -3,6 +3,8 @@ package cv.nguoiquanli.nqlpatches.extension.botslab;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -50,27 +52,48 @@ public final class PromoPreferences {
     // Only edit copies of tab lists containing a Home anchor. Leave other JSON,
     // plugin-specific encodings, unexpected schemas and account state untouched.
     private static String tabs(String source, Group group) {
-        if (group == Group.Membership || !source.contains("\"home_tab\"")
+        if (source == null || group == Group.Membership || !source.contains("\"home_tab\"")
                 || source.length() > 262144) return source;
         try {
-            JSONObject config = source.startsWith("{") ? new JSONObject(source) : null;
-            JSONArray list = config == null ? new JSONArray(source) : config.optJSONArray("tabPageConfigs");
+            String input = source.trim();
+            JSONObject config = input.startsWith("{") ? new JSONObject(input) : null;
+            String field = "tabPageConfigs";
+            if (config != null && !config.has(field)) field = "tabs";
+            JSONArray list = config == null ? new JSONArray(input) : config.optJSONArray(field);
             if (list == null) return source;
             boolean home = false;
             JSONArray kept = new JSONArray();
             for (int i = 0; i < list.length(); i++) {
                 Object item = list.get(i);
                 String id = item instanceof String ? (String) item :
-                        item instanceof JSONObject ? ((JSONObject) item).optString("key", "") : "";
+                        item instanceof JSONObject ? tabId((JSONObject) item) : "";
                 if (id.isEmpty()) return source;
                 home |= id.equals("home_tab");
                 if (!hide(id, group)) kept.put(item);
             }
             if (!home || kept.length() == list.length()) return source;
-            return config == null ? kept.toString() : config.put("tabPageConfigs", kept).toString();
+            return config == null ? kept.toString() : config.put(field, kept).toString();
         } catch (JSONException ignored) {
             return source;
         }
+    }
+
+    private static String tabId(JSONObject item) {
+        for (String name : new String[]{"tabKey", "key", "tab_id", "id"}) {
+            String id = item.optString(name, "");
+            if (id.endsWith("_tab")) return id;
+        }
+        return "";
+    }
+
+    private static List<?> tabs(List<?> input, Group group) {
+        if (input == null || input.size() > 32 || !input.contains("home_tab")) return input;
+        List<Object> kept = new ArrayList<>();
+        for (Object item : input) {
+            if (!(item instanceof String) || !((String) item).endsWith("_tab")) return input;
+            if (!hide((String) item, group)) kept.add(item);
+        }
+        return kept.size() == input.size() ? input : kept;
     }
 
     private static Map<String, Object> filter(Map<String, Object> values, Group group) {
@@ -80,7 +103,10 @@ public final class PromoPreferences {
             Object value = entry.getValue();
             Object next = value;
             if (Boolean.TRUE.equals(value) && hide(bare(entry.getKey()), group)) next = false;
-            if (value instanceof String) next = tabs((String) value, group);
+            if (group != Group.Membership) {
+                if (value instanceof String) next = tabs((String) value, group);
+                if (value instanceof List) next = tabs((List<?>) value, group);
+            }
             if (next != value) {
                 if (result == values) result = new HashMap<>(values);
                 result.put(entry.getKey(), next);
@@ -92,4 +118,10 @@ public final class PromoPreferences {
     public static Map<String, Object> filterMall(Map<String, Object> values) { return filter(values, Group.Mall); }
     public static Map<String, Object> filterSupport(Map<String, Object> values) { return filter(values, Group.Support); }
     public static Map<String, Object> filterSecure(Map<String, Object> values) { return filter(values, Group.Secure); }
+    public static String filterMall(String value) { return tabs(value, Group.Mall); }
+    public static List<?> filterMall(List<?> value) { return tabs(value, Group.Mall); }
+    public static String filterSupport(String value) { return tabs(value, Group.Support); }
+    public static List<?> filterSupport(List<?> value) { return tabs(value, Group.Support); }
+    public static String filterSecure(String value) { return tabs(value, Group.Secure); }
+    public static List<?> filterSecure(List<?> value) { return tabs(value, Group.Secure); }
 }

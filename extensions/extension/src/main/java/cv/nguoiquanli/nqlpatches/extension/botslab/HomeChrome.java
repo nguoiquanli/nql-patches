@@ -12,6 +12,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.WeakHashMap;
+import java.lang.ref.WeakReference;
 
 // In-process Flutter controls only. No window overlay permission, screen capture,
 // accessibility service or persistent data. Preserve Flutter's own screen reader path.
@@ -26,6 +28,19 @@ public final class HomeChrome extends FrameLayout implements Runnable {
     private final Map<String,Rect> hits = new HashMap<>();
     private int enabled, visible;
     private boolean requested;
+    private boolean pending;
+    private static final Map<Object, WeakReference<HomeChrome>> layers = new WeakHashMap<>();
+
+    // Flutter invokes this on the UI thread before decoding the new semantics frame.
+    // Coalesce consecutive updates and inspect the completed frame on the next loop.
+    public static void changed(Object bridge) {
+        WeakReference<HomeChrome> ref = layers.get(bridge);
+        HomeChrome layer = ref == null ? null : ref.get();
+        if (layer != null && !layer.pending && layer.hasWindowFocus()) {
+            layer.removeCallbacks(layer);
+            layer.pending = layer.post(layer);
+        }
+    }
 
     public static void shop(View v) { install(v, 0); }
     public static void support(View v) { install(v, 1); }
@@ -80,7 +95,8 @@ public final class HomeChrome extends FrameLayout implements Runnable {
     }
 
     private static Object field(Object obj, String type) throws IllegalAccessException {
-        for (Field f : obj.getClass().getDeclaredFields()) {
+        for (Class<?> c = obj.getClass(); c != null && c.getName().startsWith("io.flutter."); c = c.getSuperclass())
+        for (Field f : c.getDeclaredFields()) {
             if (!f.getType().getName().equals(type)) continue;
             f.setAccessible(true);
             return f.get(obj);
@@ -101,6 +117,7 @@ public final class HomeChrome extends FrameLayout implements Runnable {
             if (requested && bridge != null && !manager.isEnabled()) semantics(false);
         } catch (Exception ignored) { }
         requested = false;
+        if (bridge != null) layers.remove(bridge);
         bridge = null;
     }
 
@@ -114,12 +131,14 @@ public final class HomeChrome extends FrameLayout implements Runnable {
     }
 
     @Override public void run() {
+        pending = false;
+        removeCallbacks(this);
         if (!isAttachedToWindow()) return;
         visible = 0;
         hits.clear();
-        boolean retry = true;
+
         try {
-            if (manager == null || manager.isEnabled()) {
+            if (manager == null || manager.isTouchExplorationEnabled()) {
                 requested = false;
             } else if (isShown() && hasWindowFocus() && getHeight() > getWidth()) {
                 Object current = field(host, "io.flutter.view.AccessibilityBridge");
@@ -128,7 +147,9 @@ public final class HomeChrome extends FrameLayout implements Runnable {
                     bridge = current;
                 }
                 if (bridge != null) {
-                    if (!requested) semantics(true);
+                    layers.put(bridge, new WeakReference<>(this));
+                    if (manager.isEnabled()) requested = false;
+                    else if (!requested) semantics(true);
                     readNodes();
                     layoutControls();
                 }
@@ -136,11 +157,10 @@ public final class HomeChrome extends FrameLayout implements Runnable {
         } catch (Exception ignored) {
             visible = 0;
             release();
-            retry = false;
         }
         for (int i = 0; i < masks.length; i++)
             if ((visible & (1 << i)) == 0) masks[i].setVisibility(GONE);
-        if (retry) postDelayed(this, hasWindowFocus() && isShown() ? 140 : 700);
+        if (!pending) postDelayed(this, bridge == null ? 450 : 1200);
     }
 
     private void readNodes() throws IllegalAccessException {
@@ -150,7 +170,7 @@ public final class HomeChrome extends FrameLayout implements Runnable {
             Object value = f.get(bridge);
             if (!(value instanceof Map)) continue;
             Map<?,?> nodes = (Map<?,?>) value;
-            if (nodes.isEmpty() || nodes.size() > 350) continue;
+            if (nodes.isEmpty() || nodes.size() > 3000) continue;
             for (Object node : nodes.values()) {
                 if (node == null || !node.getClass().getName().startsWith("io.flutter.view.AccessibilityBridge$")) continue;
                 if (nodeType == null) {
@@ -171,14 +191,22 @@ public final class HomeChrome extends FrameLayout implements Runnable {
                 }
                 if (node.getClass() != nodeType) break;
                 Rect r = (Rect) bounds.get(node);
-                if (r == null || r.isEmpty() || r.left < 0 || r.right > getWidth()
-                        || r.top < 0 || r.bottom > getHeight()) continue;
+                if (r == null || r.isEmpty() || r.left < 0 || r.left >= getWidth()
+                        || r.top < 0 || r.top >= getHeight()) continue;
                 for (Field label : labels) {
                     String text = (String) label.get(node);
                     if (text == null || text.length() > 160) continue;
-                    for (String line : text.split("\n")) {
-                        String key = line.trim().toLowerCase(Locale.ROOT);
-                        if (!key.isEmpty()) hits.put(key, r);
+                    for (String line : text.split("[\\n\\r,;]+")) {
+                        String key = line.replace((char) 0x00a0, ' ').trim().toLowerCase(Locale.ROOT);
+                        if (key.isEmpty()) continue;
+                        if (key.startsWith("botslabsecure+") || key.startsWith("botslab secure+"))
+                            key = "botslabsecure+";
+                        if (key.equals("nhà") || key.equals("home") || key.equals("hỗ trợ") ||
+                                key.equals("support") || key.equals("store") || key.equals("cửa hàng")) {
+                            Rect last = hits.get(key);
+                            if (last != null && last.top > r.top) continue;
+                        }
+                        hits.put(key, r);
                     }
                 }
             }
@@ -211,12 +239,30 @@ public final class HomeChrome extends FrameLayout implements Runnable {
         int unit = Math.round(getResources().getDisplayMetrics().density * 44);
         Rect sharing = find("chia sẻ thiết bị", "device sharing", "share device", "device share");
         Rect help = find("trợ giúp & phản hồi", "help & feedback", "help and feedback");
+        Rect orders = find("đơn hàng của tôi", "my orders", "orders");
+        Rect offers = find("ưu đãi", "offers", "coupons", "my coupons");
+        if (orders != null && offers != null && (sharing != null || help != null) &&
+                orders.left < w/3 && offers.left < w/3) {
+            int gap = offers.centerY() - orders.centerY();
+            if (gap > unit*0.65 && gap < unit*1.6) {
+                int left = w/22, right = w*74/100;
+                cover(4, left, offers.centerY()-gap/2, right, offers.centerY()+gap/2);
+                cover(5, left, orders.centerY()-gap/2, right, orders.centerY()+gap/2);
+            }
+        }
         if (sharing != null && help != null && sharing.left < w/3 && help.top > sharing.bottom) {
             int row = (help.centerY() - sharing.centerY()) / 3;
             if (row < unit * 0.65 || row > unit * 1.6) return;
-            drawerRow(4, find("ưu đãi", "offers", "coupons"), row, help);
-            drawerRow(5, find("đơn hàng của tôi", "my orders", "orders"), row, help);
+            if (offers == null || orders == null) {
+                drawerRow(4, offers, row, help);
+                drawerRow(5, orders, row, help);
+            }
             Rect upgrade = find("nâng cấp", "upgrade", "botslabsecure+", "botslab secure+");
+            if (upgrade == null && offers != null && orders != null && sharing.centerY() > 4*row &&
+                    Math.abs(orders.centerY()-help.centerY()-row*3/2) < row/3) {
+                int y = sharing.centerY() - row*5/3;
+                cover(6, w/35, y-row*3/4, w*3/4, y+row*3/4);
+            }
             if (upgrade != null && upgrade.centerY() < sharing.top && upgrade.right < w*0.82
                     && sharing.centerY()-upgrade.centerY() < 2.3*row)
                 cover(6, w/35, Math.max(0,upgrade.centerY()-row*3/4), w*3/4,
@@ -226,15 +272,22 @@ public final class HomeChrome extends FrameLayout implements Runnable {
         if (sharing != null || help != null) return;
         Rect home = find("nhà", "home");
         Rect title = find("botslab");
-        if (home == null || home.top < h*0.8 || title == null || title.bottom > h/5 ||
-                title.centerX() > w/2) return;
-        bottom(0, find("cửa hàng", "store", "shop", "mall"), home, unit);
-        bottom(1, find("hỗ trợ", "support", "customer service"), home, unit);
+        Rect shop = find("cửa hàng", "store", "shop", "mall");
+        Rect support = find("hỗ trợ", "support", "customer service");
+        boolean bar = home != null && home.centerY() > h*0.8 && home.centerX() < w/2;
+        if (bar) {
+            bottom(0, shop, home, unit);
+            bottom(1, support, home, unit);
+        }
+        if (title != null && (title.bottom > h/5 || title.centerX() > w/2)) title = null;
+
         Rect all = find("tất cả", "all");
-        if (all == null || all.top < title.centerY() || all.top > h/4 || all.left > w/3) return;
-        int center = title.centerY();
         int step = w/8;
-        if (step < unit*0.75 || step > unit*1.3 || title.right > w*0.54) return;
+        boolean groups = all != null && all.centerY() < h/4 && all.left < w/3;
+        if (!bar && !groups) return;
+        if (title == null && !(groups && bar && shop != null && support != null)) return;
+        int center = title == null ? all.centerY() - step*11/10 : title.centerY();
+        if (step < unit*0.65 || step > unit*1.45 || (title != null && title.right > w*0.54)) return;
         header(2, find("botslabsecure+", "botslab secure+", "secure+"), w - step*8/3, center, step);
         header(3, find("trung tâm tin nhắn", "message center", "messages"), w - step*5/3, center, step);
     }
@@ -249,10 +302,10 @@ public final class HomeChrome extends FrameLayout implements Runnable {
     }
 
     private void bottom(int i, Rect r, Rect home, int unit) {
-        if (r == null || r.left < home.centerX() || r.width() > getWidth()/2 ||
+        if (r == null || r.centerY() < getHeight()*0.8 || r.left < home.centerX() || r.width() > getWidth()/2 ||
                 Math.abs(r.centerY()-home.centerY()) > unit/2) return;
         int half = Math.min(Math.max(unit/2, r.width()/2), (r.centerX()-home.centerX())/2);
-        cover(i, r.centerX()-half, Math.min(r.top, r.bottom-unit), r.centerX()+half, r.bottom);
+        cover(i, r.centerX()-half, Math.min(r.top, r.bottom-unit), r.centerX()+half, Math.min(r.bottom, getHeight()));
     }
 
     private void drawerRow(int i, Rect r, int row, Rect help) {

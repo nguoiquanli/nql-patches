@@ -190,13 +190,17 @@ private fun cachedFlags(title: String, details: String, group: String, handler: 
                 if (params.size != 2 || method.accessFlags and 8 != 0) return@forEach
                 val legacyMap = params == listOf("Ljava/lang/String;", "Ljava/util/List;")
                 val asyncOptions = async && params[1].startsWith(PREFS)
-                if (method.returnType == "Ljava/util/Map;" &&
-                    (legacyMap || (asyncOptions && params[0] == "Ljava/util/List;"))) {
+                val mapRead = method.returnType == "Ljava/util/Map;" &&
+                    (legacyMap || (asyncOptions && params[0] == "Ljava/util/List;"))
+                val tabRead = handler != "Membership" && asyncOptions && params[0] == "Ljava/lang/String;" &&
+                    method.returnType in setOf("Ljava/lang/String;", "Ljava/util/List;")
+                if (mapRead || tabRead) {
+                    val result = method.returnType
                     method.instructions.withIndex().filter { it.value.opcode == Opcode.RETURN_OBJECT }
                         .asReversed().forEach { (index, instruction) ->
                             val reg = (instruction as OneRegisterInstruction).registerA
                             method.addInstructions(index, """
-                                invoke-static/range {v$reg .. v$reg}, $FILTER->filter$handler(Ljava/util/Map;)Ljava/util/Map;
+                                invoke-static/range {v$reg .. v$reg}, $FILTER->filter$handler($result)$result
                                 move-result-object v$reg
                             """.trimIndent())
                             hooked++
@@ -235,11 +239,25 @@ val secureTab = cachedFlags("Hide Botslab cached Secure+ entry", "Filter cached 
 
 private const val CHROME = "Lcv/nguoiquanli/nqlpatches/extension/botslab/HomeChrome;"
 
+// Refresh after the Flutter bridge has consumed the frame. Do not rely on obfuscated names.
+private val semanticsUpdates = bytecodePatch {
+    dependsOn(preferenceExtension)
+    execute {
+        val bridge = mutableClassDefBy("Lio/flutter/view/AccessibilityBridge;")
+        val update = bridge.methods.singleOrNull {
+            it.parameterTypes.map { p -> p.toString() } ==
+                listOf("Ljava/nio/ByteBuffer;", "[Ljava/lang/String;", "[Ljava/nio/ByteBuffer;") &&
+                it.returnType == "V" && it.accessFlags and 8 == 0 && it.implementation != null
+        } ?: throw PatchException("Unsupported Flutter semantics bridge")
+        update.addInstructions(0, "invoke-static/range {p0 .. p0}, $CHROME->changed(Ljava/lang/Object;)V")
+    }
+}
+
 private fun surface(title: String, details: String, group: String, action: String) =
     bytecodePatch(name = title, description = details, default = true) {
         compatibleWith(botslab)
         category(group)
-        dependsOn(preferenceExtension)
+        dependsOn(semanticsUpdates)
         execute {
             val host = mutableClassDefBy("Lio/flutter/embedding/android/FlutterView;")
             val attach = host.methods.singleOrNull {
