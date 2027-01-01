@@ -462,6 +462,9 @@ public final class Botslab300 {
         color(out,0x47dfbe8,30,darkInk,white);
         edit(out,0x12e2f5c,0x8181a047,0x8181bf43); // Icon 707889: 30% black -> light gray
 
+        // Drop the light-only foreground border, keeping the rounded drawer card.
+        edit(out,0x47e0c18,0xb8013001,0xb8013016);
+
         // Power shortcuts use a white gradient and white border. Keep the radius,
         // stack spill, glyphs and handlers. Fill BoxDecoration.color instead.
         for (int pc:new int[]{0x3c435b0,0x3c44300}) {
@@ -495,6 +498,21 @@ public final class Botslab300 {
         color(out,0x44e8808,16,white,card);
         color(out,0x44f2080,1,0x567e0,background);
         color(out,0x44f1960,0,0x567e0,background);
+
+        // Online and previous devices, language picker rows and account details
+        // have dedicated surfaces outside the app's general settings palette.
+        color(out,0x3bc617c,2,darkInk,white);
+        color(out,0x3bc619c,2,muted,secondary);
+        color(out,0x3bc61c4,16,white,card);
+        color(out,0x3bd23b8,3,0x1f3ec8,background);
+        color(out,0x3bd2800,0,0x1f3ec8,background);
+        color(out,0x3bd2618,0,white,card);
+        edit(out,0x12dc3cc,0x8181482b,0x81ef432b); // language name, TextStyle 706190
+        edit(out,0x12dc3ac,0x8180482b,0x81bf432b); // local name, TextStyle 706189
+        color(out,0x47e58bc,16,darkInk,white);
+        color(out,0x47e5934,3,0x567e0,background);
+        color(out,0x47e5a58,16,0x317d8,secondary);
+        color(out,0x47e5cfc,1,0x567e0,background);
 
         // All three tab builders take Container.color from widget field 27.
         // Match their SafeArea and Scaffold, leaving the player texture alone.

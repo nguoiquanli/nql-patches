@@ -257,14 +257,19 @@ def theme_checks(folder):
             assert first&0xffc003e0==0x91400360
             assert second&0xffc003ff==0xf9400000|(first&31)*33
             assert ((first>>10&4095)<<12)+8*(second>>10&4095)==target
-        for pc in (0x3b41fc0,0x49fb224,0x47de97c,0x3bc85fc,0x3bed130,0x44f1960):
+        for pc in (0x3b41fc0,0x49fb224,0x47de97c,0x3bc85fc,0x3bed130,0x44f1960,0x3bd2800,0x47e5cfc):
             check(pc,bg)
-        for pc in (0x3c44f48,0x44d3710,0x44d5260,0x44d6268,0x44e8808,0x445db64,0x445dc4c):
+        for pc in (0x3c44f48,0x44d3710,0x44d5260,0x44d6268,0x44e8808,0x445db64,0x445dc4c,0x3bc61c4,0x3bd2618):
             check(pc,card)
         for pc in (0x3c435b0,0x3c44300):
             check(pc,card,8)
         for pc in (0x47dfbe8,0x3c4368c,0x3c443dc,0x3c451a0,0x445bbfc,0x445e178,0x4461c24):
             check(pc,0x18308)
+        for pc,dest in ((0x3b41fbc,0x3b42094),(0x4798df0,0x3b41fc0),
+                        (0x3b41fd0,0x4798df4),(0x3bc860c,0x3bee6a4)):
+            assert words[pc]>>26==5 and pc+4*signed(words[pc],26)==dest
+        assert words[0x47e0c18]==0xb8013016
+        assert words[0x12dc3cc]==0x81ef432b
         assert not set(words)&set(recipes(folder,"TABS_7"))
     print("Home, drawer, settings, camera and PTZ color loads OK")
 

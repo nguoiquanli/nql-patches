@@ -34,7 +34,7 @@ public final class Settings {
     static int theme() { return theme; }
     private static boolean localize() { return aot && installed.contains("VI") && vi(app); }
     private static boolean custom(Set<String> off,int style) {
-        return localize() || style!=0 || Choices.tabs(installed,off)!=0 || !Choices.restore(installed,off).isEmpty();
+        return aot && (localize() || style!=0 || Choices.tabs(installed,off)!=0 || !Choices.restore(installed,off).isEmpty());
     }
     // Flutter paints its own settings screen. The Android night-mode bit can be
     // dark even when the foreground Flutter route explicitly requests dark icons.
@@ -95,7 +95,7 @@ public final class Settings {
         } catch (Exception | LinkageError failure) {
             active=null;
             theme=0;
-            disabled=Collections.emptySet();
+            disabled=Collections.unmodifiableSet(Choices.load(installed,null,false,aot));
             android.util.Log.w("Botslab","Using installed patch defaults",failure);
             Toast.makeText(context,vi(context)?"Đã dùng cấu hình bản vá mặc định":"Using patch defaults",Toast.LENGTH_LONG).show();
         }
