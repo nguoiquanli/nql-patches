@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v5.1.1** (`main`) · **94 patches** across **4 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v5.1.1** (`main`) · **98 patches** across **4 apps** · back to [README](README.md)
 
 ---
 
@@ -37,12 +37,16 @@
 | **Hide Botslab drawer upgrade** | Remove the Secure+ upgrade and cloud recording banners and their separators. |
 | **Hide Botslab extended warranty** | Remove the extended warranty offer in camera settings. |
 | **Hide Botslab feedback shortcut** | Hide the feedback shortcut at the top of Home. |
+| **Hide Botslab floating ads** | Remove floating promotions on camera and door lock screens. |
 | **Hide Botslab inline ads** | Suppress Qihoo native ad placements inside content. |
 | **Hide Botslab interstitial ads** | Suppress Qihoo interstitial ads without changing rewarded video. |
+| **Hide Botslab live view banners** | Remove native and web advertising banners from camera live view and alarm lists. |
 | **Hide Botslab membership reminders** | Suppress purchase prompts and 1, 3 and 7 day renewal reminders without changing subscription status. |
 | **Hide Botslab multi-view shortcut** | Disable multi-camera preview on Home. |
 | **Hide Botslab orders** | Remove My Orders from the classic profile. |
 | **Hide Botslab profile ads** | Hide the folded banner and advertising link on the profile page. |
+| **Hide Botslab profile banners** | Remove image ads, guide banners and promotional links from the classic profile layout. |
+| **Hide Botslab recorder ads** | Omit the floating ad layer on recorder screens while keeping playback controls. |
 | **Hide Botslab store tab** | Remove the Store tab, including the overseas and web store variants. |
 
 ---

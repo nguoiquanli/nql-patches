@@ -74,6 +74,12 @@ internal object BotslabUi {
     // CAMERA and DOORBELL retain SliverToBoxAdapter with a zero-size child. A Box
     // cannot replace a Sliver. On 3.0 the "Get" pill takes the empty path, "My" stays.
     //
+    // LIVE_BANNERS uses the same sliver rule for alarm lists. Only box builders
+    // consisting of ad widgets and their wrappers return the pooled SizedBox directly.
+    // FLOATING targets AdFloatingWindowWidget builders. RECORDER replaces just the
+    // last Stack child in three layouts, keeping playback and the other controls.
+    // PROFILE_BANNERS covers the image, hyperlink and guide in the classic profile.
+    //
     // ROW_LOOP filters tagList, itemList and thirdList at the same point, immediately
     // before _DrawerListItem allocation. Reuse the three former isEmpty blocks as a
     // leaf predicate. No new Dart/GC calls. x0 is the model, field 27 its compressed
@@ -159,6 +165,50 @@ internal object BotslabUi {
             2a66700 b84db081 f9633760
             2a66704 8b1c8021 f81a03a0
             2a66708 37200401 14000069
+        """,
+        "LIVE_BANNERS" to """
+            3433ae0 a9bf79fd f9633760
+            3433ae4 aa0f03fd d65f03c0
+            3433cfc a9bf79fd f9633760
+            3433d00 aa0f03fd d65f03c0
+            3444bec a9bf79fd f9633760
+            3444bf0 aa0f03fd d65f03c0
+            34605a8 a9bf79fd f9633760
+            34605ac aa0f03fd d65f03c0
+            3474884 a9bf79fd f9633760
+            3474888 aa0f03fd d65f03c0
+            3474b88 37200381 f9633760
+            3474b8c f85f83a0 f81f03a0
+            3474b90 b8407005 14000039
+        """,
+        "FLOATING" to """
+            3521584 a9bf79fd f9633760
+            3521588 aa0f03fd d65f03c0
+            3896360 a9bf79fd f9633760
+            3896364 aa0f03fd d65f03c0
+            39152c8 a9bf79fd f9633760
+            39152cc aa0f03fd d65f03c0
+            3969188 a9bf79fd f9633760
+            396918c aa0f03fd d65f03c0
+        """,
+        "RECORDER" to """
+            2ab88b4 9400002e f9633760
+            2ab88b8 aa0003e3 f81f03a0
+            2ab88bc f85f83a0 14000005
+            2bc3c44 97fbd34a f9633760
+            2bc3c48 aa0003e3 f81c83a0
+            2bc3c4c f85d83a0 14000005
+            2be55d0 97fb4ce7 f9633760
+            2be55d4 aa0003e3 f81c83a0
+            2be55d8 f85f03a0 14000005
+        """,
+        "PROFILE_BANNERS" to """
+            3a461b8 a9bf79fd f9633760
+            3a461bc aa0f03fd d65f03c0
+            3a47504 a9bf79fd f9633760
+            3a47508 aa0f03fd d65f03c0
+            3a47540 a9bf79fd f9633760
+            3a47544 aa0f03fd d65f03c0
         """,
         "ROW_LOOP" to """
             3a4307c b8423041 1400000e
@@ -297,6 +347,50 @@ internal object BotslabUi {
             38de9d0 b84db081 f9633760
             38de9d4 8b1c8021 f81a03a0
             38de9d8 37200401 14000069
+        """,
+        "LIVE_BANNERS" to """
+            41bb69c a9bf79fd f9633760
+            41bb6a0 aa0f03fd d65f03c0
+            41bb8b8 a9bf79fd f9633760
+            41bb8bc aa0f03fd d65f03c0
+            41ccf00 a9bf79fd f9633760
+            41ccf04 aa0f03fd d65f03c0
+            41e95f4 a9bf79fd f9633760
+            41e95f8 aa0f03fd d65f03c0
+            41fd940 a9bf79fd f9633760
+            41fd944 aa0f03fd d65f03c0
+            41fdc44 37200381 f9633760
+            41fdc48 f85f83a0 f81f03a0
+            41fdc4c b8407005 14000042
+        """,
+        "FLOATING" to """
+            42ab944 a9bf79fd f9633760
+            42ab948 aa0f03fd d65f03c0
+            462540c a9bf79fd f9633760
+            4625410 aa0f03fd d65f03c0
+            46a4418 a9bf79fd f9633760
+            46a441c aa0f03fd d65f03c0
+            46fb45c a9bf79fd f9633760
+            46fb460 aa0f03fd d65f03c0
+        """,
+        "RECORDER" to """
+            39306dc 9400002e f9633760
+            39306e0 aa0003e3 f81f03a0
+            39306e4 f85f83a0 14000005
+            3a389e4 97fbdf6c f9633760
+            3a389e8 aa0003e3 f81c83a0
+            3a389ec f85d83a0 14000005
+            3a59ae0 97fb5b2d f9633760
+            3a59ae4 aa0003e3 f81c83a0
+            3a59ae8 f85f03a0 14000005
+        """,
+        "PROFILE_BANNERS" to """
+            47e23b8 a9bf79fd f9633760
+            47e23bc aa0f03fd d65f03c0
+            47e3704 a9bf79fd f9633760
+            47e3708 aa0f03fd d65f03c0
+            47e3740 a9bf79fd f9633760
+            47e3744 aa0f03fd d65f03c0
         """,
         "ROW_LOOP" to """
             47df27c b8423041 1400000e

@@ -5,11 +5,14 @@ import app.morphe.patcher.patch.*
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import org.w3c.dom.Element
 
-private val botslab = Compatibility(
+private fun botslabApp(targets: List<AppTarget>) = Compatibility(
+    targets = targets,
     name = "Botslab", packageName = "com.visualworld.cloudsmart",
     apkFileType = ApkFileType.XAPK, appIconColor = 0x247AFF,
     signatures = setOf("5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"),
 )
+
+private val botslab = botslabApp(listOf(AppTarget(version = null)))
 
 private fun adGate(title: String, details: String, path: String) = bytecodePatch(
     name = title, description = details, default = true,
@@ -163,7 +166,7 @@ val deviceStore = resourcePatch(
 // Never fall back to an Android mask, forced accessibility or an older Home layout.
 private const val SNAPSHOT = "lib/arm64-v8a/libapp.so"
 
-private val flutterBuilds = botslab.copy(
+private val flutterBuilds = botslabApp(
     targets = listOf(AppTarget(version = "3.0.0"), AppTarget(version = "2.32.0")),
 )
 
@@ -229,3 +232,15 @@ val camera = nativeUi("Hide Botslab camera cloud offers",
 val doorbell = nativeUi("Hide Botslab doorbell cloud offers",
     "Remove the advertising header from doorbell recordings while keeping the recording list.",
     "Promotions", "DOORBELL")
+val liveAds = nativeUi("Hide Botslab live view banners",
+    "Remove native and web advertising banners from camera live view and alarm lists.",
+    "Ads", "LIVE_BANNERS")
+val floating = nativeUi("Hide Botslab floating ads",
+    "Remove floating promotions on camera and door lock screens.",
+    "Ads", "FLOATING")
+val recorder = nativeUi("Hide Botslab recorder ads",
+    "Omit the floating ad layer on recorder screens while keeping playback controls.",
+    "Ads", "RECORDER")
+val profileBanners = nativeUi("Hide Botslab profile banners",
+    "Remove image ads, guide banners and promotional links from the classic profile layout.",
+    "Promotions", "PROFILE_BANNERS")
