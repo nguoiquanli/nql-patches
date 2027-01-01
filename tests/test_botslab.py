@@ -157,6 +157,7 @@ def check_binaries(paths):
                     files.append(str(target))
         compiler = ["javac"] if shutil.which("javac") else ["java", "-m", "jdk.compiler/com.sun.tools.javac.Main"]
         subprocess.run(compiler + ["-d", directory,
+            "patches/src/main/java/cv/nguoiquanli/nqlpatches/patches/botslab/Botslab300.java",
             "patches/src/main/java/cv/nguoiquanli/nqlpatches/patches/botslab/BotslabResolver.java",
             "patches/src/main/java/cv/nguoiquanli/nqlpatches/patches/botslab/DartIndex.java",
             "patches/src/main/java/cv/nguoiquanli/nqlpatches/patches/botslab/FlutterFeatures.java",

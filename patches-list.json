@@ -128,8 +128,8 @@
       "options": []
     },
     {
-      "name": "Botslab patch settings",
-      "description": "Manage installed patches from NQL Tweaks in Botslab settings. Apply changes on restart.",
+      "name": "Botslab dark theme",
+      "description": "Choose the original appearance, pure black or dark gray in patch settings.",
       "default": true,
       "category": "Interface",
       "compatiblePackages": [
@@ -145,7 +145,36 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Botslab patch settings",
+      "description": "Manage installed features at the top of Settings. Save to restart Botslab.",
+      "default": true,
+      "category": "Interface",
+      "compatiblePackages": [
+        {
+          "packageName": "com.visualworld.cloudsmart",
+          "name": "Botslab",
+          "description": null,
+          "apkFileType": "XAPK",
+          "appIconColor": "#247AFF",
+          "signatures": [
+            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -294,7 +323,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -323,7 +352,36 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Disable Botslab marketing notifications",
+      "description": "Opt out of promotions and advertising during preference sync and hide both settings rows.",
+      "default": true,
+      "category": "Privacy",
+      "compatiblePackages": [
+        {
+          "packageName": "com.visualworld.cloudsmart",
+          "name": "Botslab",
+          "description": null,
+          "apkFileType": "XAPK",
+          "appIconColor": "#247AFF",
+          "signatures": [
+            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -352,7 +410,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -381,7 +439,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -410,7 +468,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -764,7 +822,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -793,7 +851,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -822,7 +880,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -851,7 +909,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -880,7 +938,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -909,7 +967,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -938,7 +996,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -967,7 +1025,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -996,7 +1054,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -1025,7 +1083,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -1054,7 +1112,65 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Hide Botslab camera subscription rows",
+      "description": "Remove Secure+ and cloud video activation rows from device settings.",
+      "default": true,
+      "category": "Promotions",
+      "compatiblePackages": [
+        {
+          "packageName": "com.visualworld.cloudsmart",
+          "name": "Botslab",
+          "description": null,
+          "apkFileType": "XAPK",
+          "appIconColor": "#247AFF",
+          "signatures": [
+            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "3.0.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Hide Botslab camera tab bar",
+      "description": "Hide the live and recording tab strip while retaining camera pages.",
+      "default": true,
+      "category": "Camera",
+      "compatiblePackages": [
+        {
+          "packageName": "com.visualworld.cloudsmart",
+          "name": "Botslab",
+          "description": null,
+          "apkFileType": "XAPK",
+          "appIconColor": "#247AFF",
+          "signatures": [
+            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -1083,7 +1199,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -1112,7 +1228,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -1141,7 +1257,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -1170,7 +1286,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -1199,7 +1315,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -1228,7 +1344,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -1257,7 +1373,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -1286,7 +1402,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -1315,7 +1431,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -1344,7 +1460,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -1373,7 +1489,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -1402,7 +1518,36 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Hide Botslab live Secure+ offers",
+      "description": "Remove the upgrade badge next to the camera tabs without hiding the tabs.",
+      "default": true,
+      "category": "Promotions",
+      "compatiblePackages": [
+        {
+          "packageName": "com.visualworld.cloudsmart",
+          "name": "Botslab",
+          "description": null,
+          "apkFileType": "XAPK",
+          "appIconColor": "#247AFF",
+          "signatures": [
+            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -1431,7 +1576,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -1460,7 +1605,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -1489,7 +1634,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -1518,7 +1663,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -1547,7 +1692,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -1576,7 +1721,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -1605,7 +1750,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,
@@ -1634,7 +1779,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": null,
+              "version": "3.0.0",
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": null,

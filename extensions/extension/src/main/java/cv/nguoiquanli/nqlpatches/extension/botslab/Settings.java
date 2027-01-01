@@ -29,6 +29,13 @@ public final class Settings {
     private static File active;
     private static boolean aot;
     private static Dialog page;
+    private static int theme;
+    static boolean hasThemes() { return aot && installed.contains("BLACK") && installed.contains("GRAY"); }
+    static int theme() { return theme; }
+    private static boolean localize() { return aot && installed.contains("VI") && vi(app); }
+    private static boolean custom(Set<String> off,int style) {
+        return localize() || style!=0 || !Choices.restore(installed,off).isEmpty();
+    }
     // Flutter paints its own settings screen. The Android night-mode bit can be
     // dark even when the foreground Flutter route explicitly requests dark icons.
     private static volatile boolean darkSurface;
@@ -64,12 +71,14 @@ public final class Settings {
                 Set<String> off=new HashSet<>(prefs.getStringSet("off",Collections.emptySet()));
                 off.retainAll(installed);
                 off.removeIf(k -> !available(k));
-                if (!Choices.restore(installed,off).isEmpty()) {
+                int saved=prefs.getInt("theme",0);
+                theme=hasThemes() && (saved==1 || saved==2) ? saved : 0;
+                if (custom(off,theme)) {
                     File image=image(prefs.getBoolean("slot",false));
                     // On upgrade or eviction never reuse a previous version's image.
                     if (!image.isFile() || image.length()!=prefs.getLong("bytes",-1)
                             || !stamp().equals(prefs.getString("apk",""))) {
-                        build(image,off);
+                        build(image,off,theme);
                         prefs.edit().putString("apk",stamp()).putLong("bytes",image.length()).apply();
                     }
                     active=image;
@@ -86,6 +95,7 @@ public final class Settings {
             }
         } catch (Exception | LinkageError failure) {
             active=null;
+            theme=0;
             disabled=Collections.emptySet();
             android.util.Log.w("Botslab","Using installed patch defaults",failure);
             Toast.makeText(context,vi(context)?"Đã dùng cấu hình bản vá mặc định":"Using patch defaults",Toast.LENGTH_LONG).show();
@@ -104,7 +114,7 @@ public final class Settings {
         return "vi".equals(c.getResources().getConfiguration().getLocales().get(0).getLanguage());
     }
     private static String stamp() throws Exception {
-        return "ui2:"+app.getApplicationInfo().sourceDir+"@"+app.getPackageManager().getPackageInfo(app.getPackageName(),0).lastUpdateTime;
+        return "ui3:"+localize()+":"+app.getApplicationInfo().sourceDir+"@"+app.getPackageManager().getPackageInfo(app.getPackageName(),0).lastUpdateTime;
     }
     private static String read(String path) throws IOException {
         try (InputStream in=app.getAssets().open(path); ByteArrayOutputStream out=new ByteArrayOutputStream()) {
@@ -130,7 +140,7 @@ public final class Settings {
     }
     // Only the installed APK supplies code and edit recipes. No path, address
     // or replacement bytes can come from an intent, preferences or a download.
-    private static void build(File target,Set<String> off) throws IOException {
+    private static void build(File target,Set<String> off,int style) throws IOException {
         File tmp=File.createTempFile("nql-botslab-",".tmp",app.getCodeCacheDir());
         try {
             try (RandomAccessFile out=new RandomAccessFile(tmp,"rw")) {
@@ -141,18 +151,20 @@ public final class Settings {
                     if (out.length()==0) copy(new File(path),out);
                 if (out.length()==0) throw new IOException("Missing ARM64 split");
                 for (String feature:Choices.restore(installed,off)) Choices.undo(out,read(ROOT+feature));
+                if (localize()) Choices.apply(out,read(ROOT+"VI"));
+                if (style!=0) Choices.apply(out,read(ROOT+(style==1?"BLACK":"GRAY")));
                 out.getFD().sync();
             }
             if (!tmp.renameTo(target)) throw new IOException("Cannot publish image");
         } finally { tmp.delete(); }
     }
 
-    static synchronized void save(Set<String> off) throws Exception {
+    static synchronized void save(Set<String> off,int style) throws Exception {
         boolean slot=!prefs.getBoolean("slot",false);
         File next=image(slot);
-        boolean custom=!Choices.restore(installed,off).isEmpty();
-        if (custom) build(next,off);
-        if (!prefs.edit().putBoolean("slot",slot).putStringSet("off",new HashSet<>(off))
+        boolean custom=custom(off,style);
+        if (custom) build(next,off,style);
+        if (!prefs.edit().putBoolean("slot",slot).putInt("theme",style).putStringSet("off",new HashSet<>(off))
                 .putString("apk",stamp()).putLong("bytes",custom?next.length():0).commit())
             throw new IOException("Cannot save preferences");
         // Unlink only after committing. An existing mapping stays valid until exit.
@@ -168,6 +180,13 @@ public final class Settings {
                 JSONObject event=new JSONObject(json);
                 JSONObject args=event.optJSONObject("args");
                 if (args!=null && "SystemChrome.setSystemUIOverlayStyle".equals(event.optString("method"))) {
+                    if (theme!=0) {
+                        args.put("statusBarIconBrightness","Brightness.light");
+                        args.put("statusBarBrightness","Brightness.dark");
+                        args.put("systemNavigationBarIconBrightness","Brightness.light");
+                        args.put("systemNavigationBarColor",theme==1?0xff000000:0xff161616);
+                        return ByteBuffer.wrap(event.toString().getBytes(StandardCharsets.UTF_8));
+                    }
                     String icons=args.optString("statusBarIconBrightness");
                     if ("Brightness.dark".equals(icons)) darkSurface=false;
                     if ("Brightness.light".equals(icons)) darkSurface=true;

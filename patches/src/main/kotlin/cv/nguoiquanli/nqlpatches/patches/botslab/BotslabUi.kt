@@ -12,7 +12,11 @@ internal object BotslabUi {
     fun discover(file: File): Map<String, String> {
         if (!file.isFile || file.length() == 0L)
             throw PatchException("Merge the Botslab base APK and ARM64 split before patching.")
-        return BotslabResolver.discover(file, arrayOf(windows232, windows300), listOf(v232, v300))
+        if (!Botslab300.matches(file))
+            throw PatchException("Use the original Botslab 3.0.0 ARM64 build. This Flutter snapshot is unsupported.")
+        val plan = BotslabResolver.discover(file, arrayOf(windows300), listOf(v300)).toMutableMap()
+        Botslab300.extend(plan)
+        return plan
     }
 
     fun apply(file: File, recipe: String, feature: String) {

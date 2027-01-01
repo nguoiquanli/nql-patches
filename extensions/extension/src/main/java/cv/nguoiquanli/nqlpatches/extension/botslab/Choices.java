@@ -12,7 +12,9 @@ final class Choices {
         {"Menu bên", "Side menu"},
         {"Đề xuất dịch vụ", "Subscriptions and services"},
         {"Quảng cáo", "Advertising"},
-        {"Quyền riêng tư", "Privacy"}
+        {"Quyền riêng tư", "Privacy"},
+        {"Camera", "Camera"},
+        {"Giao diện", "Appearance"}
     };
     static final List<Choices> ALL=new ArrayList<>();
     static final int UI=0, CONFIG=1, GATE=2;
@@ -55,6 +57,10 @@ final class Choices {
         new Choices(4,CONFIG,"app_amazon_config","Tắt lời mời đánh giá","Disable review requests");
         new Choices(4,GATE,"INLINE","Ẩn quảng cáo trong nội dung","Hide inline ads");
         new Choices(4,GATE,"INTERSTITIAL","Ẩn quảng cáo xen kẽ","Hide interstitial ads");
+        new Choices(4,UI,"MARKETING","Tắt nhận ưu đãi và quảng cáo","Opt out of offers and ads");
+        new Choices(6,UI,"CAMERA_TABS","Ẩn thanh thẻ xem trực tiếp và bản ghi","Hide live and recording tab bar");
+        new Choices(6,UI,"LIVE_OFFER","Ẩn ưu đãi Secure+ khi xem trực tiếp","Hide live view Secure+ offers");
+        new Choices(6,UI,"DEVICE_OFFERS","Ẩn Secure+ và kích hoạt video đám mây","Hide Secure+ and cloud video activation");
         new Choices(5,GATE,"REPORTS","Tắt báo cáo sử dụng Qihoo","Disable Qihoo usage reporting");
     }
 
@@ -76,16 +82,24 @@ final class Choices {
     }
 
     static void undo(RandomAccessFile image, String recipe) throws IOException {
+        edit(image,recipe,2,1);
+    }
+
+    static void apply(RandomAccessFile image, String recipe) throws IOException {
+        edit(image,recipe,1,2);
+    }
+
+    private static void edit(RandomAccessFile image,String recipe,int before,int after) throws IOException {
         for (String line:recipe.trim().split("\n")) {
             String[] f=line.split(" ");
             if (f.length!=3) throw new IOException("Malformed setting");
             long pc=Long.parseLong(f[0],16);
             if ((pc&3)!=0 || pc<0 || pc>image.length()-4) throw new IOException("Invalid setting");
             image.seek(pc);
-            if (Integer.reverseBytes(image.readInt())!=(int)Long.parseLong(f[2],16))
+            if (Integer.reverseBytes(image.readInt())!=(int)Long.parseLong(f[before],16))
                 throw new IOException("Stale Botslab image");
             image.seek(pc);
-            image.writeInt(Integer.reverseBytes((int)Long.parseLong(f[1],16)));
+            image.writeInt(Integer.reverseBytes((int)Long.parseLong(f[after],16)));
         }
     }
 }

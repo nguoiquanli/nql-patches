@@ -2,6 +2,7 @@
 package cv.nguoiquanli.nqlpatches.extension.botslab;
 
 import cv.nguoiquanli.nqlpatches.patches.botslab.BotslabResolver;
+import cv.nguoiquanli.nqlpatches.patches.botslab.Botslab300;
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
@@ -10,13 +11,47 @@ import java.util.regex.*;
 public final class BotslabSettingsTest {
     private static void check(boolean ok) { if (!ok) throw new AssertionError(); }
 
+    private static final Set<String> CAMERA_AND_PRIVACY=Set.of("MARKETING","DEVICE_OFFERS","CAMERA_TABS","LIVE_OFFER");
+
+    private static void verify300(File file,String pattern,Map<String,String> profile) throws Exception {
+        Map<String,String> plan=BotslabResolver.discover(file,new String[]{pattern},List.of(profile));
+        check(plan.size()==33);
+        Botslab300.extend(plan);
+        Set<String> runtime=Set.of("GRAY","BLACK","VI");
+        try (RandomAccessFile out=new RandomAccessFile(file,"rw")) {
+            for (String key:plan.keySet()) if (!runtime.contains(key)) Choices.apply(out,plan.get(key));
+            for (String locale:List.of("EN","VI")) {
+                if ("VI".equals(locale)) Choices.apply(out,plan.get(locale));
+                for (String theme:List.of("BLACK","GRAY","ORIGINAL")) {
+                    if (runtime.contains(theme)) Choices.apply(out,plan.get(theme));
+                    for (int mask=0;mask<16;mask++) {
+                        int i=0;
+                        Set<String> off=new HashSet<>();
+                        for (String id:CAMERA_AND_PRIVACY) if ((mask & (1<<i++))!=0) off.add(id);
+                        List<String> restore=Choices.restore(plan.keySet(),off);
+                        check(new HashSet<>(restore).equals(off));
+                        for (String id:restore) Choices.undo(out,plan.get(id));
+                        for (String id:restore) Choices.apply(out,plan.get(id));
+                    }
+                    if (runtime.contains(theme)) Choices.undo(out,plan.get(theme));
+                }
+                if ("VI".equals(locale)) Choices.undo(out,plan.get(locale));
+            }
+            for (String key:Choices.restore(plan.keySet(),plan.keySet())) Choices.undo(out,plan.get(key));
+            Choices.undo(out,plan.get("SETTINGS"));
+        }
+        check(Botslab300.matches(file));
+        System.out.println("3.0.0 verified 96 camera, privacy, language and theme combinations with byte-exact rollback");
+    }
+
     private static void verify(String path, String[] patterns, List<Map<String,String>> profiles) throws Exception {
         File file=new File(path);
+        if (Botslab300.matches(file)) verify300(file,patterns[1],profiles.get(1));
         Map<String,String> found=BotslabResolver.discover(file,patterns,profiles);
         check(found.size()==33 && found.containsKey("SETTINGS"));
         boolean compact="".equals(found.get("SUPPORT"));
         check(compact=="".equals(found.get("HOMEBASE")));
-        for (Choices c:Choices.ALL) if(c.kind!=Choices.GATE)
+        for (Choices c:Choices.ALL) if(c.kind!=Choices.GATE && !CAMERA_AND_PRIVACY.contains(c.id))
             check(found.containsKey(c.id) && (!found.get(c.id).isEmpty() ||
                 (compact && (c.id.equals("SUPPORT") || c.id.equals("HOMEBASE")))));
         // Every builder in both original APKs must yield the previously verified edit sequence.
@@ -118,7 +153,8 @@ public final class BotslabSettingsTest {
     public static void main(String[] args) throws Exception {
         Set<String> ids=new HashSet<>();
         for (Choices c:Choices.ALL) check(ids.add(c.id));
-        check(ids.size()==33);
+        check(ids.size()==37 && ids.containsAll(CAMERA_AND_PRIVACY));
+        ids.removeAll(CAMERA_AND_PRIVACY);
         ids.add("SINGLE_TAB"); ids.add("ROW_LOOP");
         check(!Choices.restore(ids,Set.of("STORE")).contains("SINGLE_TAB"));
         check(Choices.restore(ids,Set.of("ORDERS")).equals(List.of("ORDERS")));

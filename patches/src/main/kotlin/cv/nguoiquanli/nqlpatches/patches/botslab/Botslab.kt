@@ -10,7 +10,7 @@ import app.morphe.patcher.util.smali.ExternalLabel
 import org.w3c.dom.Element
 
 private val botslab = Compatibility(
-    targets = listOf(AppTarget(version = null)),
+    targets = listOf(AppTarget(version = "3.0.0")),
     name = "Botslab", packageName = "com.visualworld.cloudsmart",
     apkFileType = ApkFileType.XAPK, appIconColor = 0x247AFF,
     signatures = setOf("5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"),
@@ -201,14 +201,30 @@ private val drawerRows = resourcePatch {
     execute { applyFeature("ROW_LOOP") }
 }
 
+private val restartComponent = resourcePatch {
+    execute {
+        document("AndroidManifest.xml").use { doc ->
+            val app = doc.getElementsByTagName("application").item(0) as Element
+            val activity = doc.createElement("activity")
+            activity.setAttribute("android:name", "cv.nguoiquanli.nqlpatches.extension.botslab.RestartActivity")
+            activity.setAttribute("android:process", ":nql_restart")
+            activity.setAttribute("android:exported", "false")
+            activity.setAttribute("android:excludeFromRecents", "true")
+            activity.setAttribute("android:taskAffinity", "cv.nguoiquanli.nqlpatches.botslab.restart")
+            activity.setAttribute("android:theme", "@android:style/Theme.Translucent.NoTitleBar")
+            app.appendChild(activity)
+        }
+    }
+}
+
 val botslabSettings = bytecodePatch(
     name = "Botslab patch settings",
-    description = "Manage installed patches from NQL Tweaks in Botslab settings. Apply changes on restart.",
+    description = "Manage installed features at the top of Settings. Save to restart Botslab.",
     default = true,
 ) {
     compatibleWith(botslab)
     category("Interface")
-    dependsOn(runtime, discoverUi)
+    dependsOn(runtime, discoverUi, restartComponent)
     execute {
         if ("SETTINGS" !in resolutions.getValue(resourceFile(SNAPSHOT))) {
             println("Botslab settings skipped: unsupported Flutter settings layout")
@@ -232,6 +248,7 @@ val botslabSettings = bytecodePatch(
             move-result-object p2
         """)
         applyFeature("SETTINGS")
+        resourceFile(ASSETS + "VI").writeText(resolutions.getValue(resourceFile(SNAPSHOT)).getValue("VI"))
     }
 }
 
@@ -302,3 +319,26 @@ val recorder = nativeUi("Hide Botslab recorder ads",
 val profileBanners = nativeUi("Hide Botslab profile banners",
     "Remove image ads, guide banners and promotional links from the classic profile layout.",
     "Promotions", "PROFILE_BANNERS")
+
+val liveOffer = nativeUi("Hide Botslab live Secure+ offers",
+    "Remove the upgrade badge next to the camera tabs without hiding the tabs.", "Promotions", "LIVE_OFFER")
+val deviceOffers = nativeUi("Hide Botslab camera subscription rows",
+    "Remove Secure+ and cloud video activation rows from device settings.", "Promotions", "DEVICE_OFFERS")
+val cameraTabs = nativeUi("Hide Botslab camera tab bar",
+    "Hide the live and recording tab strip while retaining camera pages.", "Camera", "CAMERA_TABS")
+val marketing = nativeUi("Disable Botslab marketing notifications",
+    "Opt out of promotions and advertising during preference sync and hide both settings rows.", "Privacy", "MARKETING")
+
+val themes = resourcePatch(
+    name = "Botslab dark theme",
+    description = "Choose the original appearance, pure black or dark gray in patch settings.",
+    default = true,
+) {
+    compatibleWith(botslab)
+    category("Interface")
+    dependsOn(botslabSettings)
+    execute {
+        val plan = resolutions.getValue(get(SNAPSHOT))
+        for (key in listOf("BLACK", "GRAY")) resourceFile(ASSETS + key).writeText(plan.getValue(key))
+    }
+}

@@ -11,7 +11,7 @@ import android.widget.*;
 import java.util.*;
 
 final class SettingsPage {
-    private static final int TEAL=0xff00c5bd;
+    private static final int TEAL=0xff00cac4;
     private final Activity activity;
     private final boolean vi, dark;
     private final Set<String> original, pending;
@@ -19,17 +19,18 @@ final class SettingsPage {
     private final Dialog dialog;
     private TextView save;
     private boolean busy;
-    private final List<Switch> switches=new ArrayList<>();
+    private final List<CompoundButton> switches=new ArrayList<>();
+    private int style=Settings.theme();
 
     SettingsPage(Activity a, Set<String> off, boolean darkSurface) {
         activity=a;
         vi=Settings.vi(a);
-        dark=darkSurface && (a.getWindow().getDecorView().getSystemUiVisibility()
+        dark=style!=0 || darkSurface && (a.getWindow().getDecorView().getSystemUiVisibility()
                 & View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR)==0;
         ink=dark?0xfff4f4f5:0xff303134;
         muted=dark?0xffadb3b8:0xff686d72;
-        surface=dark?0xff242628:Color.WHITE;
-        background=dark?0xff141516:0xfff3f4f5;
+        surface=dark?(style==1?0xff1b1b1b:0xff272727):Color.WHITE;
+        background=dark?(style==1?Color.BLACK:0xff161616):0xfff4f4f4;
         original=off;
         pending=new HashSet<>(off);
         dialog=new Dialog(a,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
@@ -53,24 +54,78 @@ final class SettingsPage {
         v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x2200b9b0),null,new ColorDrawable(Color.WHITE)));
     }
     private void update() {
-        boolean dirty=!original.equals(pending);
+        boolean dirty=!original.equals(pending) || style!=Settings.theme();
         save.setEnabled(dirty && !busy);
         save.setAlpha(dirty?1f:0.48f);
         save.setText(busy?tr("Đang lưu…","Saving…"):tr("Lưu","Save"));
+    }
+    // Keep the accessible switch and its touch target separate from the 51 x 31 dp track.
+    private final class Toggle extends CompoundButton {
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private float position;
+        Toggle() {
+            super(SettingsPage.this.dialog.getContext());
+            setBackground(null);
+            setButtonDrawable((Drawable)null);
+            setWillNotDraw(false);
+        }
+        @Override public CharSequence getAccessibilityClassName() { return Switch.class.getName(); }
+        @Override protected void onMeasure(int w,int h) { setMeasuredDimension(dp(51),dp(48)); }
+        @Override public void setChecked(boolean checked) {
+            boolean animate=isLaidOut() && checked!=isChecked();
+            super.setChecked(checked);
+            float end=checked?1:0;
+            if (animator!=null) animator.cancel();
+            if (animate) {
+                animator=android.animation.ValueAnimator.ofFloat(position,end);
+                animator.setDuration(150);
+                animator.addUpdateListener(a -> { position=(Float)a.getAnimatedValue(); invalidate(); });
+                animator.start();
+            } else position=end;
+            invalidate();
+        }
+        private android.animation.ValueAnimator animator;
+        @Override protected void onDraw(Canvas canvas) {
+            float cy=getHeight()/2f, radius=dp(31)/2f;
+            paint.setColor(isChecked()?TEAL:dark?0xff54565a:0xffc9cacc);
+            canvas.drawRoundRect(0,cy-radius,getWidth(),cy+radius,radius,radius,paint);
+            float fraction=getLayoutDirection()==View.LAYOUT_DIRECTION_RTL?1-position:position;
+            paint.setColor(Color.WHITE);
+            canvas.drawCircle(radius+(getWidth()-2*radius)*fraction,cy,dp(27)/2f,paint);
+        }
+    }
+
+    private void themes(LinearLayout card) {
+        RadioGroup group=new RadioGroup(dialog.getContext());
+        String[] names={tr("Mặc định","Original"),tr("Đen tuyền","Pure black"),tr("Xám tối","Dark gray")};
+        for (int i=0;i<names.length;i++) {
+            RadioButton option=new RadioButton(dialog.getContext());
+            option.setId(View.generateViewId());
+            option.setText(names[i]); option.setTextColor(ink); option.setTextSize(16);
+            option.setTypeface(Typeface.DEFAULT);
+            option.setButtonTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked},{}},new int[]{TEAL,muted}));
+            option.setMinHeight(dp(56));
+            option.setPadding(dp(10),0,dp(10),0);
+            group.addView(option,-1,-2);
+            switches.add(option);
+            if (style==i) group.check(option.getId());
+        }
+        group.setPadding(dp(10),0,dp(10),0);
+        group.setOnCheckedChangeListener((g,id) -> {
+            int selected=g.indexOfChild(g.findViewById(id));
+            if (selected>=0) { style=selected; update(); }
+        });
+        card.addView(group,-1,-2);
     }
     private void item(LinearLayout list,Choices c) {
         LinearLayout row=new LinearLayout(dialog.getContext());
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(dp(58));
-        row.setPadding(dp(16),dp(10),dp(12),dp(10));
-        TextView text=label(vi?c.vi:c.en,16,ink,true);
+        row.setPadding(dp(16),dp(5),dp(16),dp(5));
+        TextView text=label(vi?c.vi:c.en,16,ink,false);
         text.setPadding(0,0,dp(12),0);
         row.addView(text,new LinearLayout.LayoutParams(0,-2,1));
-        Switch control=new Switch(dialog.getContext());
-        control.setShowText(false);
-        control.setThumbTintList(ColorStateList.valueOf(Color.WHITE));
-        control.setTrackTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked},{}},
-                new int[]{TEAL,dark?0xff55595e:0xffc8ccd0}));
+        CompoundButton control=new Toggle();
         control.setChecked(!pending.contains(c.id));
         control.setContentDescription(text.getText());
         control.setOnCheckedChangeListener((button,on) -> {
@@ -112,7 +167,7 @@ final class SettingsPage {
         back.setFocusable(true);
         back.setOnClickListener(v -> leave());
         top.addView(back,dp(54),dp(54));
-        TextView title=label(tr("Tùy chọn bản vá","Patch settings"),19,ink,true);
+        TextView title=label(tr("Tùy chỉnh bản vá","Patch settings"),19,ink,true);
         title.setGravity(Gravity.CENTER);
         top.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         save=label("",16,dark?0xff30dbce:0xff007f78,true);
@@ -131,6 +186,7 @@ final class SettingsPage {
         for (int i=0;i<Choices.GROUPS.length;i++) {
             LinearLayout card=column();
             for (Choices c:Choices.ALL) if (c.group==i && Settings.available(c)) { item(card,c); count++; }
+            if (i==7 && Settings.hasThemes()) { themes(card); count++; }
             if (card.getChildCount()==0) continue;
             TextView section=label(Choices.GROUPS[i][vi?0:1],14,muted,true);
             section.setPadding(dp(4),dp(22),0,dp(9));
@@ -141,12 +197,8 @@ final class SettingsPage {
             card.setClipToOutline(true);
             content.addView(card,-1,-2);
         }
-        String note=count==0?tr("Chưa có bản vá có thể tùy chỉnh.","No configurable patches installed."):
-            tr("Bật công tắc để áp dụng bản vá. Thay đổi có hiệu lực khi mở lại Botslab.",
-               "Turn on a switch to apply that patch. Changes take effect when you reopen Botslab.");
-        TextView footer=label(note,14,muted,false);
-        footer.setPadding(dp(4),dp(20),dp(4),0);
-        content.addView(footer);
+        if (count==0) content.addView(label(tr("Chưa có bản vá có thể tùy chỉnh.",
+                "No configurable patches installed."),14,muted,false));
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         dialog.setContentView(root);
         dialog.setCancelable(false);
@@ -168,7 +220,7 @@ final class SettingsPage {
     }
     private void leave() {
         if (busy) return;
-        if (pending.equals(original)) dialog.dismiss(); else confirm(true);
+        if (pending.equals(original) && style==Settings.theme()) dialog.dismiss(); else confirm(true);
     }
     private TextView action(String title,int color) {
         TextView button=label(title,16,color,true);
@@ -194,12 +246,12 @@ final class SettingsPage {
         shape.setCornerRadius(dp(20));
         card.setBackground(shape);
         card.setClipToOutline(true);
-        TextView heading=label(tr("Lưu và đóng Botslab?","Save and close Botslab?"),18,ink,true);
+        TextView heading=label(tr("Lưu và khởi động lại?","Save and restart?"),18,ink,true);
         heading.setGravity(Gravity.CENTER);
         heading.setPadding(dp(20),dp(24),dp(20),dp(10));
         card.addView(heading,-1,-2);
-        TextView message=label(tr("Phiên xem camera sẽ dừng. Mở lại Botslab để áp dụng thay đổi.",
-                "Camera viewing will stop. Reopen Botslab to apply your changes."),15,muted,false);
+        TextView message=label(tr("Botslab sẽ dừng phiên xem camera và mở lại để áp dụng thay đổi.",
+                "Camera viewing will stop and Botslab will reopen to apply your changes."),15,muted,false);
         message.setGravity(Gravity.CENTER);
         message.setPadding(dp(22),0,dp(22),dp(22));
         card.addView(message,-1,-2);
@@ -209,7 +261,7 @@ final class SettingsPage {
         card.addView(rule,-1,1);
         LinearLayout buttons=new LinearLayout(dialog.getContext());
         TextView cancel=action(leaving?tr("Bỏ thay đổi","Discard"):tr("Hủy","Cancel"),muted);
-        TextView accept=action(tr("Lưu và đóng","Save and close"),dark?0xff30dbce:0xff007f78);
+        TextView accept=action(tr("Lưu và mở lại","Save and restart"),dark?0xff30dbce:0xff007f78);
         cancel.setOnClickListener(v -> { prompt.dismiss(); if (leaving) dialog.dismiss(); });
         accept.setOnClickListener(v -> { prompt.dismiss(); commit(); });
         buttons.addView(cancel,new LinearLayout.LayoutParams(0,-1,1));
@@ -228,24 +280,22 @@ final class SettingsPage {
     private void commit() {
         busy=true;
         update();
-        for (Switch s:switches) s.setEnabled(false);
+        for (CompoundButton s:switches) s.setEnabled(false);
         Set<String> next=new HashSet<>(pending);
         new Thread(() -> {
             try {
-                Settings.save(next);
+                Settings.save(next,style);
                 activity.runOnUiThread(() -> {
                     if (!dialog.isShowing()) return;
                     dialog.dismiss();
-                    activity.finishAffinity();
-                    new Handler(Looper.getMainLooper()).postDelayed(() ->
-                        android.os.Process.killProcess(android.os.Process.myPid()),300);
+                    RestartActivity.restart(activity);
                 });
             } catch (Exception e) {
                 activity.runOnUiThread(() -> {
                     if (!dialog.isShowing()) return;
                     busy=false;
                     update();
-                    for (Switch s:switches) s.setEnabled(true);
+                    for (CompoundButton s:switches) s.setEnabled(true);
                     Toast.makeText(activity,tr("Không lưu được. Hãy kiểm tra dung lượng trống.",
                             "Could not save. Check available storage."),Toast.LENGTH_LONG).show();
                 });
