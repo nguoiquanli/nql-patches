@@ -1,8 +1,8 @@
 {
-  "created_at": "2027-01-01T15:06:22",
-  "description": "## Botslab 3.0.0\n\n**Compatibility** — Botslab patches now target 3.0.0 only. Use the full XAPK with the ARM64 split or a merged APK. The Flutter patches check the original library before applying changes.\n\n### Camera\n\n- Hide the Secure+ promotion beside the live and recording tabs independently of the tab bar.\n- Hide the entire live and recording tab bar with a separate switch. Turn off **Hide live and recording tab bar** to keep direct access to Live, Cloud and SD card tabs.\n- Remove Secure+ subscription entries, cloud video activation rows and upgrade badges from camera settings, including the redesigned settings header.\n\n### Settings and appearance\n\n- Open **Patch settings** from its own bold row at the top of Settings. In Vietnamese, the row and page title read **Tùy chỉnh bản vá**.\n- Use rounded switches, regular-weight option labels and a shorter settings page. Saving restarts Botslab automatically and interrupts any active camera session.\n- Choose **Original**, **Pure black** or **Dark gray** under Appearance. The dark palettes update the main app and camera themes, text, dividers and system bar icons. The original appearance remains the default.\n\n### Privacy\n\n- Disable promotional notifications and personalized ad recommendations during Botslab preference sync. Suppress app-open advertising and hide the corresponding settings rows. Account changes require a successful sync.\n\n### Verification\n\nChecked reversible edits on the original 3.0.0 ARM64 library across 96 combinations of language, theme, camera and privacy settings. Live camera playback, visual rendering, automatic restart and server-side changes still need device verification.",
-  "download_url": "https://github.com/nguoiquanli/nql-patches/releases/download/v5.3.0/patches-5.3.0.mpp",
+  "created_at": "2027-01-01T19:18:15",
+  "description": "## Botslab 3.0.0\n\n- Fixed bright backgrounds and low-contrast text and icons in Pure black and Dark gray across Home, the drawer, settings and camera controls.\n- Added separate switches for Live, Cloud storage and SD card recording. Hide all three to collapse the tab bar.\n- Reduced the patch list from 42 to 17. One switch now hides subscription offers and renewal prompts.",
+  "download_url": "https://github.com/nguoiquanli/nql-patches/releases/download/v5.4.0/patches-5.4.0.mpp",
   "signature_download_url": "",
   "public_key": "1nxcpGWYS4WCsaHCcKTuMRZgHMDb7nFHyYU2GF5vEC8=",
-  "version": "5.3.0"
+  "version": "5.4.0"
 }
