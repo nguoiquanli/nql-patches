@@ -24,7 +24,7 @@
 | 5 | <img src=".github/assets/universal-icon.svg" width="24" height="24" align="absmiddle" alt=""> [**Universal**](PATCHES.md#universal) | 12 | — | — |
 <!-- PATCHES_END -->
 
-**Botslab** · Patch the full XAPK or a merged APK with the ARM64 split. Open **Settings → NQL Tweaks** to manage installed features. Save and reopen Botslab to apply changes. Flutter builders are matched by code structure. A build with an unknown layout may only support some features.
+**Botslab** · Patch the full XAPK or a merged APK with the ARM64 split. Open **Settings → NQL Tweaks** to manage installed features. Save and reopen Botslab to apply changes. The patcher locates Flutter controls by their keys and code structure. Only installed, reversible features appear in the menu. New layouts may support fewer controls.
 
 Changing Flutter controls can use about 80 MB of private storage. Configuration file switches require Android 11 or later. Splash ads and the Facebook and Firebase manifest flags are selected at patch time.
 

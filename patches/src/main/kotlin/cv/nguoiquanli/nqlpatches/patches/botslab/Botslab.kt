@@ -126,79 +126,6 @@ private fun collection(title: String, details: String, key: String, value: Strin
 val analytics = collection("Disable Botslab Firebase Analytics", "Deactivate Firebase Analytics without disabling push notifications.", "firebase_analytics_collection_deactivated", "true")
 val facebookEvents = collection("Disable Botslab Facebook app events", "Disable automatic Facebook SDK event logging.", "com.facebook.sdk.AutoLogAppEventsEnabled", "false")
 
-// Only change simple booleans in the Botslab target. Other brands ship in the same APK.
-// Resolve every key before writing to avoid half-applied groups on unfamiliar builds.
-private fun hide(title: String, details: String, group: String, section: String, vararg keys: String) =
-    resourcePatch(name = title, description = details, default = true) {
-        compatibleWith(botslab)
-        category(group)
-        execute {
-            val file = get("assets/flutter_assets/packages/service_common/assets/target_config_botslab.yaml")
-            if (!file.isFile) return@execute
-            val source = file.readText()
-            val lines = source.lines().toMutableList()
-            val heading = Regex("""^([\w-]+):\s*(?:#.*)?$""")
-            val flag = Regex("""^( +)([\w-]+):\s*(true|false)\s*(?:#.*)?$""")
-            var active = false
-            val original = mutableMapOf<String, String>()
-            lines.forEachIndexed { index, line ->
-                if (line.isBlank() || line.trimStart().startsWith("#")) return@forEachIndexed
-                if (!line.first().isWhitespace()) {
-                    active = heading.matchEntire(line)?.groupValues?.get(1) == section
-                    return@forEachIndexed
-                }
-                if (!active) return@forEachIndexed
-                val match = flag.matchEntire(line) ?: return@forEachIndexed
-                val key = match.groupValues[2]
-                if (key !in keys) return@forEachIndexed
-                if (original.put(key, line) != null) return@execute
-                lines[index] = line.replaceRange(match.groups[3]!!.range, "false")
-            }
-            if (original.isEmpty()) return@execute
-            get(ASSETS + keys.first()).writeText((listOf(section) + original.values).joinToString("\n"))
-            file.writeText(lines.joinToString(if ("\r\n" in source) "\r\n" else "\n"))
-        }
-    }
-
-val profileOrders = hide("Hide Botslab orders", "Remove My Orders from the classic profile.",
-    "Sidebar", "user_profile_screen", "my_order")
-val profileAds = hide("Hide Botslab profile ads", "Hide the folded banner and advertising link on the profile page.",
-    "Ads", "user_profile_screen", "ad_fold_banner", "user_ad_hyper_link")
-val reviews = hide("Disable Botslab review prompts", "Disable remote rating campaigns for Amazon and the online store.",
-    "Ads", "main_entry_model", "app_amazon_config", "app_oversea_mall_config")
-val aiLab = hide("Hide Botslab AI Lab tab", "Disable the AI Lab entry and its default tab in the brand configuration.",
-    "Navigation", "ailab_entry_model", "hasAilab", "ailab_tab_default_show")
-val feedback = hide("Hide Botslab feedback shortcut", "Hide the feedback shortcut at the top of Home.",
-    "Toolbar", "home_screen", "home_feedback_button")
-val multi = hide("Hide Botslab multi-view shortcut", "Disable multi-camera preview on Home.",
-    "Toolbar", "home_screen", "home_multi_screen_preview")
-val compact = hide("Hide Botslab compact view", "Disable the small device view on Home.",
-    "Toolbar", "home_screen", "home_small_view")
-val scene = hide("Hide Botslab add scene shortcut", "Remove the scene shortcut from the Home add menu.",
-    "Toolbar", "home_screen", "home_add_scene")
-val warranty = hide("Hide Botslab extended warranty", "Remove the extended warranty offer in camera settings.",
-    "Promotions", "feature_camera", "camera_device_abroad_insurance")
-val aiServices = hide("Hide Botslab AI services", "Remove the AI skills service entry from the profile page.",
-    "Promotions", "user_profile_screen", "common_aiskills_service")
-
-val deviceStore = resourcePatch(
-    name = "Hide Botslab device AI store",
-    description = "Disable AI shop entries in local device capability profiles.",
-    default = true,
-) {
-    compatibleWith(botslab)
-    category("Promotions")
-    execute {
-        val file = get("assets/flutter_assets/packages/domain_common/assets/jsons/botslabCapability.json")
-        if (!file.isFile) return@execute
-        val source = file.readText()
-        val flag = Regex("""("aiLab"\s*:\s*\{[^{}]*?"supportMall"\s*:\s*)(true|false)""")
-        if (!flag.containsMatchIn(source)) return@execute
-        get(ASSETS + "AI_STORE").writeText(source)
-        file.writeText(flag.replace(source) { it.groupValues[1] + "false" })
-    }
-}
-
 // These builders live in the Dart AOT snapshot in the ABI split, not in Android views.
 // Never fall back to an Android mask, forced accessibility or an older Home layout.
 private const val SNAPSHOT = "lib/arm64-v8a/libapp.so"
@@ -210,7 +137,9 @@ private val resolutions = java.util.concurrent.ConcurrentHashMap<java.io.File, M
 private val discoverUi = resourcePatch {
     execute {
         val file = get(SNAPSHOT)
-        resolutions[file] = BotslabUi.discover(file)
+        val plan = BotslabUi.discover(file)
+        if (plan.isEmpty()) throw PatchException("Unrecognized Botslab ARM64 Flutter snapshot. No UI builders found.")
+        resolutions[file] = plan
     }
     finalize { resolutions.remove(get(SNAPSHOT)) }
 }
@@ -223,9 +152,44 @@ private fun applyFeature(feature: String) {
         println("Botslab $feature skipped: no unique compatible builder")
         return
     }
+    if (recipe.isEmpty()) return // No such placement in this layout.
     BotslabUi.apply(file, recipe, feature)
     if (feature != "SETTINGS") resourceFile(ASSETS + feature).writeText(recipe)
 }
+
+// Keep Flutter assets intact. Each installed switch owns one reversible recipe,
+// including grouped fields read from separate parts of the brand configuration.
+private fun hide(title: String, details: String, group: String, key: String) =
+    resourcePatch(name = title, description = details, default = true) {
+        compatibleWith(botslab)
+        category(group)
+        dependsOn(discoverUi)
+        execute { applyFeature(key) }
+    }
+
+val profileOrders = hide("Hide Botslab orders", "Remove My Orders from the classic profile.",
+    "Sidebar", "my_order")
+val profileAds = hide("Hide Botslab profile ads", "Hide the folded banner and advertising link on the profile page.",
+    "Ads", "ad_fold_banner")
+val reviews = hide("Disable Botslab review prompts", "Disable remote rating campaigns for Amazon and the online store.",
+    "Ads", "app_amazon_config")
+val aiLab = hide("Hide Botslab AI Lab tab", "Disable the AI Lab entry and its default tab in the brand configuration.",
+    "Navigation", "hasAilab")
+val feedback = hide("Hide Botslab feedback shortcut", "Hide the feedback shortcut at the top of Home.",
+    "Toolbar", "home_feedback_button")
+val multi = hide("Hide Botslab multi-view shortcut", "Disable multi-camera preview on Home.",
+    "Toolbar", "home_multi_screen_preview")
+val compact = hide("Hide Botslab compact view", "Disable the small device view on Home.",
+    "Toolbar", "home_small_view")
+val scene = hide("Hide Botslab add scene shortcut", "Remove the scene shortcut from the Home add menu.",
+    "Toolbar", "home_add_scene")
+val warranty = hide("Hide Botslab extended warranty", "Remove the extended warranty offer in camera settings.",
+    "Promotions", "camera_device_abroad_insurance")
+val aiServices = hide("Hide Botslab AI services", "Remove the AI skills service entry from the profile page.",
+    "Promotions", "common_aiskills_service")
+
+val deviceStore = hide("Hide Botslab device AI store",
+    "Disable AI shop entries in local device capability profiles.", "Promotions", "AI_STORE")
 
 private val singleTab = resourcePatch {
     dependsOn(discoverUi)
@@ -259,7 +223,10 @@ val botslabSettings = bytecodePatch(
             it.name == "handlePlatformMessage" && it.accessFlags and 8 == 0 && it.implementation != null &&
                 it.parameterTypes.take(2).map { type -> type.toString() } == listOf("Ljava/lang/String;", "Ljava/nio/ByteBuffer;")
         } ?: return@execute
-        init.addInstructions(0, "invoke-static/range {p1 .. p2}, $EXT->prepare(Landroid/content/Context;[Ljava/lang/String;)V")
+        init.addInstructions(0, """
+            invoke-static/range {p1 .. p2}, $EXT->prepare(Landroid/content/Context;[Ljava/lang/String;)[Ljava/lang/String;
+            move-result-object p2
+        """)
         message.addInstructions(0, """
             invoke-static/range {p1 .. p2}, $EXT->route(Ljava/lang/String;Ljava/nio/ByteBuffer;)Ljava/nio/ByteBuffer;
             move-result-object p2

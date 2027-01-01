@@ -61,10 +61,10 @@ final class Choices {
     static List<String> restore(Set<String> installed, Set<String> disabled) {
         boolean nav=false, drawer=false, activeNav=false, activeDrawer=false;
         List<String> result=new ArrayList<>();
-        for (Choices c:ALL) if (c.kind==UI && installed.contains(c.id)) {
+        for (Choices c:ALL) if (c.kind!=GATE && installed.contains(c.id)) {
             boolean off=disabled.contains(c.id);
             if (off) result.add(c.id);
-            if (c.group==0) { nav=true; activeNav|=!off; }
+            if (c.kind==UI && c.group==0) { nav=true; activeNav|=!off; }
             if (c.id.equals("ORDERS") || c.id.equals("OFFERS")) {
                 drawer=true; activeDrawer|=!off;
             }
@@ -87,28 +87,5 @@ final class Choices {
             image.seek(pc);
             image.writeInt(Integer.reverseBytes((int)Long.parseLong(f[1],16)));
         }
-    }
-
-    static String restoreYaml(String yaml,String original) throws IOException {
-        String[] saved=original.split("\n"), lines=yaml.split("\n",-1);
-        int restored=0;
-        boolean active=false;
-        for (int i=0;i<lines.length;i++) {
-            String line=lines[i].trim();
-            if (line.isEmpty() || line.startsWith("#")) continue;
-            if (!Character.isWhitespace(lines[i].charAt(0))) {
-                active=line.startsWith(saved[0]+":");
-                continue;
-            }
-            if (active) for (int j=1;j<saved.length;j++) {
-                String key=saved[j].trim().split(":",2)[0].trim();
-                if (line.split(":",2)[0].trim().equals(key)) {
-                    lines[i]=saved[j]+(lines[i].endsWith("\r")?"\r":"");
-                    restored++;
-                }
-            }
-        }
-        if (restored!=saved.length-1) throw new IOException("Ambiguous setting");
-        return String.join("\n",lines);
     }
 }

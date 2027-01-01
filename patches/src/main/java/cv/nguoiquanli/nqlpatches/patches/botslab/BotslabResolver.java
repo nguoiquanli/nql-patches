@@ -10,6 +10,38 @@ import java.util.*;
 /** Discover AOT widget builders before any patch writes to the image. */
 public final class BotslabResolver {
     private BotslabResolver() {}
+    // Short, independent builder landmarks. A zero reference coordinate means
+    // the candidate is used structurally without any absolute address.
+    private static final String PORTABLE =
+        "HANDLER 0 0 51 a9bf79fd aa0f03fd 851d7a6b6083ac5f\n" +
+        "SETTINGS_ROW 0 0 49 54000621 94000000 bc81b57e6b859748\n" +
+        "TOOLBAR 0 0 41 372001a1 aa0203e1 44aa8fc9b4d308f5\n" +
+        "BAR_DEBUG 0 64 40 9100c2d1 9a910201 b2032ad11f73c585\n" +
+        "SLIVERS 0 0 60 d2800002 94000000 6134d06b8207fd44\n" +
+        "TWO_LISTS 0 160 286 a90041e2 f9400364 564cd01c8bdfc9f2\n" +
+        "PROFILE_A 0 0 38 a9bf79fd aa0f03fd 537337e5aa0d1999\n" +
+        "PROFILE_B 0 124 47 b8000020 91400360 9a867bc0e9a0d04d\n" +
+        "PROFILE_C 0 80 45 aa1d03ef a8c179fd b17a94f33e621ff1\n" +
+        "STACK 0 360 107 b8000001 91400361 208f8b15b1a2a2c2\n" +
+        "REMIND_A 0 40 48 b8400004 8b1c8084 f4210fe46f4ca81c\n" +
+        "REMIND_B 0 64 30 f80003a1 f9400350 be9e31738d245b68\n" +
+        "REMIND_C 0 64 103 91400370 f9400210 a872d5f1dbc4c4d0\n" +
+        "HOME_A 0 64 72 8b1c8021 f80003a1 ee5e2289a75f3564\n" +
+        "HOME_B 0 64 88 b8400004 8b1c8084 fcbb9c709220f8e1\n" +
+        "HOME_C 0 0 41 a9bf79fd aa0f03fd 740031bdb034d26c\n" +
+        "BOX0 0 160 64 385ff011 8a500a30 ade5da9e9e26a812\n" +
+        "BOX1 0 80 51 aa0003fe f87e7abe e384ad24a77d4f18\n" +
+        "BOX2 0 92 68 b8000001 aa1d03ef cac554f560f0aba2\n" +
+        "BOX3 0 80 69 94000000 91400361 cc2d67d7a06ae369\n" +
+        "BOX4 0 84 61 91400360 f9400000 da56d5af2fcdca4d\n" +
+        "BOX5 0 64 71 a8c179fd d65f03c0 df321486c54e97b7\n" +
+        "BOX6 0 64 71 94000000 aa0003e1 f43f825f7e21852a\n" +
+        "BOX7 0 64 71 b8000001 91400361 a53daf6bf5d4400f\n" +
+        "BOX8 0 64 71 f9400000 b8000020 895d540beb3d8c03\n" +
+        "LIVE_SLIVER 0 40 81 91400360 f9400000 7677136d1b536855\n" +
+        "CAM_SLIVER 0 60 99 d2800041 94000000 f1281f1d6468232a\n" +
+        "CAM_BOX 0 84 49 aa0103e0 aa0003fe 7bd4646af6c132c5\n" +
+        "BELL_SLIVER 0 64 138 f84003a2 b8400040 4446b4f9e524823\n";
     private static int hex(String s) { return (int) Long.parseLong(s, 16); }
 
     // Mask linker distances, pool/field offsets and class IDs in the search only.
@@ -36,6 +68,9 @@ public final class BotslabResolver {
         final int ref, prefix, length, first, second;
         final long fingerprint;
         int address;
+        Window(String id,int location) {
+            key=id; address=location; ref=prefix=length=first=second=0; fingerprint=0;
+        }
         Window(String row) {
             String[] f = row.split(" ");
             key = f[0]; ref = hex(f[1]); prefix = Integer.parseInt(f[2]);
@@ -63,7 +98,20 @@ public final class BotslabResolver {
     }
 
     private static int bucket(int op) { return (op ^ (op >>> 16)) & 65535; }
-    private static int scan(ByteBuffer b, List<Window> all) throws IOException {
+    private static int executableStart(ByteBuffer b) throws IOException {
+        long h=b.getLong(32);
+        int stride=b.getShort(54)&65535, count=b.getShort(56)&65535;
+        if (h<64 || stride<56 || h>b.limit()-(long)count*stride) throw new IOException("Invalid ELF table");
+        for (int i=0;i<count;i++,h+=stride) {
+            if (b.getInt((int)h)==1 && (b.getInt((int)h+4)&1)!=0) {
+                long start=b.getLong((int)h+8);
+                if (start>0 && start<b.limit()) return (int)start;
+            }
+        }
+        throw new IOException("Missing executable segment");
+    }
+
+    private static int scan(ByteBuffer b, List<Window> all, DartIndex indexer) throws IOException {
         if (b.limit()<128 || b.getInt(0)!=0x464c457f || b.getShort(4)!=0x102 || b.getShort(18)!=183)
             throw new IOException("Expected a little-endian ARM64 Flutter image");
         Map<Integer,List<Window>> index = new HashMap<>();
@@ -83,7 +131,9 @@ public final class BotslabResolver {
             text=Math.min(text,(int)from);
             int end=(int)(from+size);
             for (int p=(int)from; p<=end-8;p+=4) {
-                int x=normalize(b.getInt(p));
+                int raw=b.getInt(p);
+                indexer.visit(p,raw);
+                int x=normalize(raw);
                 if (!present[bucket(x)]) continue;
                 List<Window> candidates=index.get(x);
                 if (candidates!=null) for (Window w:candidates) w.match(b,p,end);
@@ -140,11 +190,13 @@ public final class BotslabResolver {
     private static String settings(ByteBuffer b, int text, List<Window> windows) {
         int classic=address(windows,"CLASSIC"), modern=address(windows,"MODERN");
         int taps=address(windows,"TAPS"), channel=address(windows,"CHANNEL");
-        if (classic<=0 || modern<=0 || taps<=0 || channel<=0) return null;
+        boolean single=classic==0;
+        if (modern<=0 || taps<=0 || channel<=0 || classic<0) return null;
+        if (single) classic=modern;
         // Both layouts have a dormant UserSettingItem. Require the same widget, label,
         // tag and closure allocator. Never enable the original developer callback.
         if (dest(b,classic+4)!=dest(b,modern+4) || dest(b,classic+40)!=dest(b,modern+40)
-                || b.getInt(classic)!=0x37200700 || b.getInt(modern)!=0x54000621) return null;
+                || (!single && b.getInt(classic)!=0x37200700) || b.getInt(modern)!=0x54000621) return null;
         for (int d:new int[]{12,16,76,80}) if (b.getInt(classic+d)!=b.getInt(modern+d)) return null;
         int add=b.getInt(classic+76), load=b.getInt(classic+80);
         if ((add&0xffc003ff)!=0x91400361 || (load&0xffc003ff)!=0xf9400021
@@ -169,7 +221,7 @@ public final class BotslabResolver {
         // the final call PC, its pointer stack map and ReturnAsync. Use the app's
         // platform MethodChannel with the existing row tag as a private method name.
         // No other caller of the platform channel or the route builder is changed.
-        for (int base:new int[]{taps,taps+0xe4}) {
+        for (int base:single ? new int[]{taps} : new int[]{taps,taps+0xe4}) {
             int call=base+0xb8, target=dest(b,channel+68);
             if (dest(b,base+56)!=dest(b,channel+32) || dest(b,call+8)!=dest(b,channel+88)
                     || dest(b,call)!=dest(b,taps+0xb8) || b.getInt(base+8)!=0xd100e1ef
@@ -186,7 +238,7 @@ public final class BotslabResolver {
                 row(out,p,b.getInt(p),index<0 ? 0xd503201f : send[index]);
             }
         }
-        for (int gate:new int[]{classic,modern}) row(out,gate,b.getInt(gate),0xd503201f);
+        for (int gate:single ? new int[]{modern} : new int[]{classic,modern}) row(out,gate,b.getInt(gate),0xd503201f);
         return out.toString();
     }
 
@@ -204,7 +256,12 @@ public final class BotslabResolver {
                 sets.add(windows);
                 all.addAll(windows);
             }
-            int text=scan(b,all);
+            List<Window> portable=new ArrayList<>();
+            for (String line:PORTABLE.split("\n")) portable.add(new Window(line));
+            all.addAll(portable);
+            int textBase=executableStart(b);
+            DartIndex indexer=DartIndex.create(b,textBase);
+            int text=scan(b,all,indexer);
             Map<String,String> found=new LinkedHashMap<>();
             Set<String> ambiguous=new HashSet<>();
             for (int i=0;i<sets.size();i++) {
@@ -220,10 +277,27 @@ public final class BotslabResolver {
                         else if (!edits.endsWith(previous)) ambiguous.add(key);
                     }
                 }
-                String menu=settings(b,text,windows);
+                String menu=address(windows,"CLASSIC")>0 ? settings(b,text,windows) : null;
                 if (menu!=null) found.put("SETTINGS",menu);
             }
             for (String key:ambiguous) found.remove(key);
+            Map<String,Integer> points=new HashMap<>();
+            for(Window w:portable) points.put(w.key,w.address);
+            if (indexer.only("debug_mode")==address(portable,"SETTINGS_ROW")+76 &&
+                    indexer.only("HapticFeedbackType.lightImpact")>0 && address(portable,"HANDLER")>0) {
+                List<Window> single=new ArrayList<>();
+                for(Window w:portable) {
+                    if(w.key.equals("SETTINGS_ROW")) single.add(new Window("MODERN",w.address));
+                    if(w.key.equals("HANDLER")) single.add(new Window("TAPS",w.address));
+                }
+                int channelPc=indexer.only("HapticFeedbackType.lightImpact")-52;
+                if (channelPc>0 && b.getInt(channelPc)==0xa9bf79fd && b.getInt(channelPc+44)==0xa90141fe) {
+                    single.add(new Window("CHANNEL",channelPc));
+                    String menu=settings(b,text,single);
+                    if(menu!=null) found.put("SETTINGS",menu);
+                }
+            }
+            new FlutterFeatures(b,indexer,points,found).resolve();
             return found;
         }
     }

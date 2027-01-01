@@ -21,10 +21,11 @@ final class SettingsPage {
     private boolean busy;
     private final List<Switch> switches=new ArrayList<>();
 
-    SettingsPage(Activity a, Set<String> off) {
+    SettingsPage(Activity a, Set<String> off, boolean darkSurface) {
         activity=a;
         vi=Settings.vi(a);
-        dark=(a.getResources().getConfiguration().uiMode & 48)==32;
+        dark=darkSurface && (a.getWindow().getDecorView().getSystemUiVisibility()
+                & View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR)==0;
         ink=dark?0xfff4f4f5:0xff303134;
         muted=dark?0xffadb3b8:0xff686d72;
         surface=dark?0xff242628:Color.WHITE;
@@ -91,6 +92,7 @@ final class SettingsPage {
         if (!dark) w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         LinearLayout root=column();
         root.setBackgroundColor(background);
+        if (Build.VERSION.SDK_INT>=29) w.getDecorView().setForceDarkAllowed(false);
         root.setFitsSystemWindows(true);
         LinearLayout top=new LinearLayout(dialog.getContext());
         top.setGravity(Gravity.CENTER_VERTICAL);
@@ -118,7 +120,7 @@ final class SettingsPage {
         save.setGravity(Gravity.CENTER);
         save.setMinWidth(dp(60));
         ripple(save);
-        save.setOnClickListener(v -> confirm());
+        save.setOnClickListener(v -> confirm(false));
         top.addView(save,-2,dp(54));
         root.addView(top,-1,-2);
         ScrollView scroll=new ScrollView(dialog.getContext());
@@ -166,16 +168,62 @@ final class SettingsPage {
     }
     private void leave() {
         if (busy) return;
-        if (pending.equals(original)) dialog.dismiss(); else confirm();
+        if (pending.equals(original)) dialog.dismiss(); else confirm(true);
     }
-    private void confirm() {
-        new AlertDialog.Builder(dialog.getContext())
-            .setTitle(tr("Lưu và đóng Botslab?","Save and close Botslab?"))
-            .setMessage(tr("Các phiên đang xem sẽ dừng. Mở lại ứng dụng để áp dụng thay đổi.",
-                "Active viewing sessions will stop. Reopen the app to apply changes."))
-            .setPositiveButton(tr("Lưu và đóng","Save and close"),(d,i) -> commit())
-            .setNegativeButton(tr("Hủy","Cancel"),null)
-            .setNeutralButton(tr("Bỏ thay đổi","Discard"),(d,i) -> dialog.dismiss()).show();
+    private TextView action(String title,int color) {
+        TextView button=label(title,16,color,true);
+        button.setGravity(Gravity.CENTER);
+        button.setMinHeight(dp(52));
+        button.setPadding(dp(10),dp(10),dp(10),dp(10));
+        button.setFocusable(true);
+        ripple(button);
+        return button;
+    }
+    private void confirm(boolean leaving) {
+        if (busy) return;
+        Dialog prompt=new Dialog(dialog.getContext(),dark?android.R.style.Theme_Material_Dialog_NoActionBar:
+                android.R.style.Theme_Material_Light_Dialog_NoActionBar);
+        prompt.setOwnerActivity(activity);
+        Window window=prompt.getWindow();
+        window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        window.setDimAmount(0.42f);
+        if (Build.VERSION.SDK_INT>=29) window.getDecorView().setForceDarkAllowed(false);
+        LinearLayout card=column();
+        GradientDrawable shape=new GradientDrawable();
+        shape.setColor(surface);
+        shape.setCornerRadius(dp(20));
+        card.setBackground(shape);
+        card.setClipToOutline(true);
+        TextView heading=label(tr("Lưu và đóng Botslab?","Save and close Botslab?"),18,ink,true);
+        heading.setGravity(Gravity.CENTER);
+        heading.setPadding(dp(20),dp(24),dp(20),dp(10));
+        card.addView(heading,-1,-2);
+        TextView message=label(tr("Phiên xem camera sẽ dừng. Mở lại Botslab để áp dụng thay đổi.",
+                "Camera viewing will stop. Reopen Botslab to apply your changes."),15,muted,false);
+        message.setGravity(Gravity.CENTER);
+        message.setPadding(dp(22),0,dp(22),dp(22));
+        card.addView(message,-1,-2);
+        int line=dark?0xff393b3e:0xffe9ebed;
+        View rule=new View(dialog.getContext());
+        rule.setBackgroundColor(line);
+        card.addView(rule,-1,1);
+        LinearLayout buttons=new LinearLayout(dialog.getContext());
+        TextView cancel=action(leaving?tr("Bỏ thay đổi","Discard"):tr("Hủy","Cancel"),muted);
+        TextView accept=action(tr("Lưu và đóng","Save and close"),dark?0xff30dbce:0xff007f78);
+        cancel.setOnClickListener(v -> { prompt.dismiss(); if (leaving) dialog.dismiss(); });
+        accept.setOnClickListener(v -> { prompt.dismiss(); commit(); });
+        buttons.addView(cancel,new LinearLayout.LayoutParams(0,-1,1));
+        View divider=new View(dialog.getContext());
+        divider.setBackgroundColor(line);
+        buttons.addView(divider,1,-1);
+        buttons.addView(accept,new LinearLayout.LayoutParams(0,-1,1));
+        card.addView(buttons,-1,-2);
+        ScrollView container=new ScrollView(dialog.getContext());
+        container.addView(card,-1,-2);
+        prompt.setContentView(container);
+        prompt.setCanceledOnTouchOutside(true);
+        prompt.show();
+        window.setLayout(Math.min(dp(352),Math.round(dialog.getWindow().getDecorView().getWidth()*0.87f)),-2);
     }
     private void commit() {
         busy=true;

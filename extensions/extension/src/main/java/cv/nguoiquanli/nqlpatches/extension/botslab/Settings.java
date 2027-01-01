@@ -4,8 +4,6 @@ package cv.nguoiquanli.nqlpatches.extension.botslab;
 import android.app.*;
 import android.content.*;
 import android.content.pm.ApplicationInfo;
-import android.content.res.loader.ResourcesLoader;
-import android.content.res.loader.ResourcesProvider;
 import android.os.*;
 import android.widget.Toast;
 
@@ -21,8 +19,6 @@ import java.util.zip.ZipFile;
 /** Flutter startup and the Settings row are the only two integration points. */
 public final class Settings {
     private static final String ROOT="nql_botslab/";
-    private static final String YAML="flutter_assets/packages/service_common/assets/target_config_botslab.yaml";
-    private static final String DEVICES="flutter_assets/packages/domain_common/assets/jsons/botslabCapability.json";
     private static final String ARG="--aot-shared-library-name=";
     private static final String LIB="lib/arm64-v8a/libapp.so";
     private static final Set<String> installed=new HashSet<>();
@@ -31,8 +27,11 @@ public final class Settings {
     private static Application app;
     private static SharedPreferences prefs;
     private static File active;
-    private static boolean aot, configured;
+    private static boolean aot;
     private static Dialog page;
+    // Flutter paints its own settings screen. The Android night-mode bit can be
+    // dark even when the foreground Flutter route explicitly requests dark icons.
+    private static volatile boolean darkSurface;
 
     private Settings() {}
     public static boolean enabled(String key) { return !disabled.contains(key); }
@@ -52,8 +51,8 @@ public final class Settings {
         });
     }
 
-    public static synchronized void prepare(Context context,String[] args) {
-        if (context==null || args==null) return;
+    public static synchronized String[] prepare(Context context,String[] args) {
+        if (context==null || args==null) return args;
         try {
             if (app==null) {
                 app=(Application) context.getApplicationContext();
@@ -75,23 +74,15 @@ public final class Settings {
                     }
                     active=image;
                 }
-                if (Build.VERSION.SDK_INT>=30) {
-                    try {
-                        configure(off);
-                    } catch (IOException | RuntimeException | LinkageError unavailable) {
-                        for (Choices c:Choices.ALL) if (c.kind==Choices.CONFIG) {
-                            off.remove(c.id);
-                            installed.remove(c.id);
-                        }
-                        android.util.Log.w("Botslab","Cannot apply asset settings",unavailable);
-                        Toast.makeText(context,vi(context)?"Không áp dụng được cấu hình thiết bị":"Device configuration unavailable",Toast.LENGTH_LONG).show();
-                    }
-                }
                 disabled=Collections.unmodifiableSet(off);
             }
             if (active!=null) {
-                for (int i=0;i<args.length;i++) if (args[i]!=null && args[i].startsWith(ARG))
-                    args[i]=ARG+active.getAbsolutePath();
+                // Try the current settings image first, retaining the app's own
+                // search paths in case the OS rejects a file in the code cache.
+                String[] options=new String[args.length+1];
+                options[0]=ARG+active.getAbsolutePath();
+                System.arraycopy(args,0,options,1,args.length);
+                return options;
             }
         } catch (Exception | LinkageError failure) {
             active=null;
@@ -99,6 +90,7 @@ public final class Settings {
             android.util.Log.w("Botslab","Using installed patch defaults",failure);
             Toast.makeText(context,vi(context)?"Đã dùng cấu hình bản vá mặc định":"Using patch defaults",Toast.LENGTH_LONG).show();
         }
+        return args;
     }
 
     private static boolean available(String id) {
@@ -106,14 +98,13 @@ public final class Settings {
         return false;
     }
     static boolean available(Choices c) {
-        return installed.contains(c.id) && (c.kind==Choices.GATE ||
-                (c.kind==Choices.UI ? aot : Build.VERSION.SDK_INT>=30));
+        return installed.contains(c.id) && (c.kind==Choices.GATE || aot);
     }
     static boolean vi(Context c) {
         return "vi".equals(c.getResources().getConfiguration().getLocales().get(0).getLanguage());
     }
     private static String stamp() throws Exception {
-        return app.getApplicationInfo().sourceDir+"@"+app.getPackageManager().getPackageInfo(app.getPackageName(),0).lastUpdateTime;
+        return "ui2:"+app.getApplicationInfo().sourceDir+"@"+app.getPackageManager().getPackageInfo(app.getPackageName(),0).lastUpdateTime;
     }
     private static String read(String path) throws IOException {
         try (InputStream in=app.getAssets().open(path); ByteArrayOutputStream out=new ByteArrayOutputStream()) {
@@ -156,36 +147,6 @@ public final class Settings {
         } finally { tmp.delete(); }
     }
 
-    private static void write(File root,String asset,String content) throws IOException {
-        File dest=new File(root,"assets/"+asset);
-        File parent=dest.getParentFile();
-        if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("No asset directory");
-        try (FileOutputStream out=new FileOutputStream(dest)) { out.write(content.getBytes(StandardCharsets.UTF_8)); }
-    }
-    private static void configure(Set<String> off) throws IOException {
-        if (configured) return;
-        String yaml=null, devices=null;
-        for (Choices c:Choices.ALL) if (c.kind==Choices.CONFIG && off.contains(c.id)) {
-            if (c.id.equals("AI_STORE")) devices=read(ROOT+c.id);
-            else yaml=Choices.restoreYaml(yaml==null?read(YAML):yaml,read(ROOT+c.id));
-        }
-        if (yaml==null && devices==null) return;
-        File dir=new File(app.getCacheDir(),"nql-botslab-assets");
-        if (yaml==null) new File(dir,"assets/"+YAML).delete();
-        if (devices==null) new File(dir,"assets/"+DEVICES).delete();
-        if (yaml!=null) write(dir,YAML,yaml);
-        if (devices!=null) write(dir,DEVICES,devices);
-        Api30.attach(dir);
-        configured=true;
-    }
-    private static final class Api30 {
-        static void attach(File dir) throws IOException {
-            ResourcesLoader loader=new ResourcesLoader();
-            loader.addProvider(ResourcesProvider.loadFromDirectory(dir.getAbsolutePath(),null));
-            app.getResources().addLoaders(loader);
-        }
-    }
-
     static synchronized void save(Set<String> off) throws Exception {
         boolean slot=!prefs.getBoolean("slot",false);
         File next=image(slot);
@@ -200,14 +161,24 @@ public final class Settings {
     }
 
     public static ByteBuffer route(String channel,ByteBuffer data) {
-        if (!"flutter/platform".equals(channel) || data==null || data.remaining()>128) return data;
+        if (!"flutter/platform".equals(channel) || data==null || data.remaining()>2048) return data;
         try {
             String json=StandardCharsets.UTF_8.decode(data.duplicate()).toString();
+            if (json.contains("SystemChrome.setSystemUIOverlayStyle")) {
+                JSONObject event=new JSONObject(json);
+                JSONObject args=event.optJSONObject("args");
+                if (args!=null && "SystemChrome.setSystemUIOverlayStyle".equals(event.optString("method"))) {
+                    String icons=args.optString("statusBarIconBrightness");
+                    if ("Brightness.dark".equals(icons)) darkSurface=false;
+                    if ("Brightness.light".equals(icons)) darkSurface=true;
+                }
+                return data;
+            }
             if (!json.contains("debug_mode") || !"debug_mode".equals(new JSONObject(json).optString("method"))) return data;
             new Handler(Looper.getMainLooper()).post(() -> {
                 Activity a=foreground.get();
                 if (a==null || a.isFinishing() || a.isDestroyed() || (page!=null && page.isShowing())) return;
-                page=new SettingsPage(a,disabled).show();
+                page=new SettingsPage(a,disabled,darkSurface).show();
                 page.setOnDismissListener(d -> { if (page==d) page=null; });
             });
             // Retain Flutter's native response/cleanup path with a regular platform acknowledgement.

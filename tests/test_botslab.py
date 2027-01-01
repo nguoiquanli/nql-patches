@@ -1,4 +1,4 @@
-"""Check the Botslab profiles. Optionally supply original 2.32.0 / 3.0.0 XAPKs.
+"""Check the Botslab profiles. Optionally supply original 2.31.2 / 2.32.0 / 3.0.0 XAPKs.
 Run python3 tests/test_botslab.py [Botslab.xapk ...] from the repository root.
 No Android SDK or application binaries are included.
 """
@@ -27,7 +27,7 @@ def signed(value, bits):
     return (value & (sign - 1)) - (value & sign)
 
 
-def drawer(table, enabled, entry, name, pool):
+def drawer(table, enabled, entry, name, pool, compact=False):
     # Interpret the small leaf predicate, using synthetic heap addresses and pool
     # offsets obtained independently from _DrawerIcon. Unexpected loads are errors.
     code = {pc: op for key in ["ROW_LOOP", *enabled] for pc, _, op in table[key]}
@@ -36,6 +36,8 @@ def drawer(table, enabled, entry, name, pool):
     key = name.encode("ascii")
     model_id = (1 << 32) + 301
     memory = {128: 301, 185: 7}
+    if compact:
+        registers[3], registers[2], memory[169] = 101, 7, 101
     for addr, data in [(model_id, key), (401, b"my_order"), (501, b"activity_service")]:
         memory[addr + 7] = len(data) * 2
         for i in range(0, len(data), 8):
@@ -57,10 +59,24 @@ def drawer(table, enabled, entry, name, pool):
             if equal == (dest == 0):
                 target = pc + 4 * signed(op >> 5, 19)
         elif op == 0xd65f03c0:
+            if compact:
+                assert registers[30] in (entry + 4, entry - 64)
+                skip = registers[30] == entry - 64
+                if skip:
+                    assert registers[2] == 8 and registers[0] == 101
+                else:
+                    assert memory[185] == 101
+                return skip
             assert memory[169] == 101 and registers[30] in (entry + 4, entry + 160)
             skip = registers[30] == entry + 160
             assert not skip or registers[4] == 7
             return skip
+        elif op == 0xf81f03a3:
+            memory[registers[29] - 16] = registers[3]
+        elif op == 0xd10113de:
+            registers[30] -= imm
+        elif op == 0xeb05009f:
+            equal = registers[4] == registers[5]
         elif op == 0xf81e03a0:
             memory[registers[29] - 32] = registers[0]
         elif op >> 21 in (0xf8400000 >> 21, 0xb8400000 >> 21):
@@ -110,6 +126,26 @@ def tests():
         print(version, "independent drawer flags and packed slivers OK")
 
 
+def compact_drawer(folder):
+    table = {}
+    for key in ("ROW_LOOP", "ORDERS", "OFFERS", "BANNERS"):
+        table[key] = [tuple(int(n, 16) for n in row.split())
+                      for row in (folder / key).read_text().splitlines()]
+    moves = [op for _, _, op in table["BANNERS"]]
+    assert moves[0] == 0xd28001c2 and moves[2] == 0xd28001c0
+    assert [(op >> 12) & 511 for op in moves[3:]] == [19, 23, 27, 31, 35, 39]
+    entries = [pc for pc, _, op in table["ROW_LOOP"] if op >> 26 == 37]
+    assert len(entries) == 2
+    for orders, offers in product([False, True], repeat=2):
+        flags = (["ORDERS"] if orders else []) + (["OFFERS"] if offers else [])
+        for entry in entries:
+            for name in ("my_order", "activity_service", "device_share", "about_app", "",
+                         "my_order_extra__", "activity_foobarX", "12345678_service", "settings"):
+                expected = (orders and name == "my_order") or (offers and name == "activity_service")
+                assert drawer(table, flags, entry, name, (0x17b00, 0x219838), compact=True) == expected
+    print("Two-list drawer and packed slivers OK")
+
+
 def check_binaries(paths):
     with TemporaryDirectory() as directory:
         files = []
@@ -122,10 +158,14 @@ def check_binaries(paths):
         compiler = ["javac"] if shutil.which("javac") else ["java", "-m", "jdk.compiler/com.sun.tools.javac.Main"]
         subprocess.run(compiler + ["-d", directory,
             "patches/src/main/java/cv/nguoiquanli/nqlpatches/patches/botslab/BotslabResolver.java",
+            "patches/src/main/java/cv/nguoiquanli/nqlpatches/patches/botslab/DartIndex.java",
+            "patches/src/main/java/cv/nguoiquanli/nqlpatches/patches/botslab/FlutterFeatures.java",
             "extensions/extension/src/main/java/cv/nguoiquanli/nqlpatches/extension/botslab/Choices.java",
             "tests/BotslabSettingsTest.java"], check=True)
-        subprocess.run(["java", "-cp", directory,
+        subprocess.run(["java", "-Dbotslab.test.dir=" + directory, "-cp", directory,
             "cv.nguoiquanli.nqlpatches.extension.botslab.BotslabSettingsTest", *files], check=True)
+        if (Path(directory) / "ROW_LOOP").exists():
+            compact_drawer(Path(directory))
 
 
 if __name__ == "__main__":

@@ -13,7 +13,12 @@ public final class BotslabSettingsTest {
     private static void verify(String path, String[] patterns, List<Map<String,String>> profiles) throws Exception {
         File file=new File(path);
         Map<String,String> found=BotslabResolver.discover(file,patterns,profiles);
-        check(found.size()==22 && found.containsKey("SETTINGS"));
+        check(found.size()==33 && found.containsKey("SETTINGS"));
+        boolean compact="".equals(found.get("SUPPORT"));
+        check(compact=="".equals(found.get("HOMEBASE")));
+        for (Choices c:Choices.ALL) if(c.kind!=Choices.GATE)
+            check(found.containsKey(c.id) && (!found.get(c.id).isEmpty() ||
+                (compact && (c.id.equals("SUPPORT") || c.id.equals("HOMEBASE")))));
         // Every builder in both original APKs must yield the previously verified edit sequence.
         boolean exact=false;
         for (Map<String,String> profile:profiles) {
@@ -21,7 +26,12 @@ public final class BotslabSettingsTest {
             for (String key:profile.keySet()) same &= found.get(key).trim().equals(profile.get(key).trim());
             exact|=same;
         }
-        check(exact);
+        check(compact || exact);
+        if (compact && System.getProperty("botslab.test.dir")!=null) {
+            for (String name:List.of("ROW_LOOP","ORDERS","OFFERS","BANNERS"))
+                Files.writeString(Paths.get(System.getProperty("botslab.test.dir"),name),found.get(name));
+        }
+        found.values().removeIf(String::isEmpty);
         try (RandomAccessFile image=new RandomAccessFile(file,"rw")) {
             Map<Long,Integer> originals=new HashMap<>();
             for (Map.Entry<String,String> entry:found.entrySet()) {
@@ -35,6 +45,31 @@ public final class BotslabSettingsTest {
                     originals.putIfAbsent(pc,before);
                     image.seek(pc);
                     image.writeInt(Integer.reverseBytes((int)Long.parseLong(parts[2],16)));
+                }
+            }
+            // Turn off each feature independently. Re-enable from its own recipe
+            // before testing the next one. Shared blocks belong to the group.
+            Map<Long,Integer> patched=new HashMap<>();
+            for (long pc:originals.keySet()) {
+                image.seek(pc);
+                patched.put(pc,image.readInt());
+            }
+            for (Choices c:Choices.ALL) if (found.containsKey(c.id)) {
+                check(Choices.restore(found.keySet(),Set.of(c.id)).equals(List.of(c.id)));
+                String recipe=found.get(c.id);
+                Choices.undo(image,recipe);
+                Map<Long,Integer> touched=new HashMap<>();
+                for (String row:recipe.trim().split("\n")) {
+                    String[] words=row.split(" ");
+                    touched.put(Long.parseLong(words[0],16),Integer.reverseBytes((int)Long.parseLong(words[1],16)));
+                }
+                for (long pc:originals.keySet()) {
+                    image.seek(pc);
+                    if (touched.containsKey(pc)) {
+                        check(image.readInt()==touched.get(pc));
+                        image.seek(pc);
+                        image.writeInt(patched.get(pc));
+                    } else check(image.readInt()==patched.get(pc));
                 }
             }
             for (String key:Choices.restore(found.keySet(),found.keySet())) Choices.undo(image,found.get(key));
@@ -63,6 +98,7 @@ public final class BotslabSettingsTest {
             image.seek(ph+8); image.writeLong(Long.reverseBytes(from+distance));
             image.seek(0x1d8); image.write(new byte[16]);
             Map<String,String> moved=BotslabResolver.discover(file,patterns,profiles);
+            moved.values().removeIf(String::isEmpty);
             check(moved.keySet().equals(found.keySet()));
             for (String key:found.keySet()) {
                 String[] lines=found.get(key).trim().split("\n"), actual=moved.get(key).trim().split("\n");
@@ -90,8 +126,8 @@ public final class BotslabSettingsTest {
         check(Choices.restore(Set.of("OFFERS","ROW_LOOP"),Set.of("OFFERS")).equals(List.of("OFFERS","ROW_LOOP")));
         check(Choices.restore(Set.of("STORE","SINGLE_TAB"),Set.of("STORE")).equals(List.of("STORE","SINGLE_TAB")));
         check(Choices.restore(ids,Collections.emptySet()).isEmpty());
-        String yaml="a:\n  key: false\nb:\n  key: false\n  second: false\n";
-        check(Choices.restoreYaml(yaml,"b\n  key: true\n  second: true").equals("a:\n  key: false\nb:\n  key: true\n  second: true\n"));
+        check(Choices.restore(ids,Set.of("home_multi_screen_preview")).equals(List.of("home_multi_screen_preview")));
+        check(Choices.restore(Set.of("STORE","SINGLE_TAB","hasAilab"),Set.of("STORE")).equals(List.of("STORE","SINGLE_TAB")));
 
         String text=Files.readString(Paths.get("patches/src/main/kotlin/cv/nguoiquanli/nqlpatches/patches/botslab/BotslabUi.kt"));
         List<Map<String,String>> profiles=new ArrayList<>();
