@@ -5,64 +5,124 @@ import app.morphe.patcher.patch.PatchException
 import java.io.File
 import java.io.RandomAccessFile
 
-/**
- * Only the ARM64 Flutter UI builders in the two profiled releases. The shared library
- * is extracted from the input APK. No executable, Flutter plugin or overlay is shipped.
- * Addresses are file offsets, words are A64 instructions in normal disassembler order.
- * Keep the pool, Dart object layout, allocation call sites and size of .text unchanged.
- */
+/** Resolve every address against the original ELF before any selected builder changes. */
 internal object BotslabUi {
     private data class Edit(val offset: Int, val original: Int, val replacement: Int)
 
-    private fun RandomAccessFile.profile(): Map<String, String> {
-        seek(0)
-        if (length() < 0x1e8 || readInt() != 0x7f454c46 || readUnsignedShort() != 0x0201)
-            throw PatchException("Botslab requires a 64-bit little-endian libapp.so")
-        seek(18)
-        if (readUnsignedShort() != 0xb700) throw PatchException("Botslab UI requires ARM64")
-        // Both inputs place the 16-byte GNU build ID in the first PT_NOTE at 0x1c8.
-        seek(0x1d8)
-        val id = ByteArray(16).also { readFully(it) }.joinToString("") {
-            (it.toInt() and 255).toString(16).padStart(2, '0')
-        }
-        return when {
-            id == "369f5a6f2833224e4822a5e27f29fe64" && length() == 80610208L -> v232
-            id == "369f5a6f808d7a844822a5e20fa3997c" && length() == 82052000L -> v300
-            else -> throw PatchException("Unknown Botslab Flutter build $id. Use ARM64 2.32.0 or 3.0.0.")
-        }
+    fun discover(file: File): Map<String, String> {
+        if (!file.isFile || file.length() == 0L)
+            throw PatchException("Merge the Botslab base APK and ARM64 split before patching.")
+        return BotslabResolver.discover(file, arrayOf(windows232, windows300), listOf(v232, v300))
     }
 
-    fun apply(file: File, feature: String) {
-        if (!file.isFile || file.length() == 0L) {
-            throw PatchException("Missing libapp.so. Merge the Botslab base APK and arm64-v8a split before patching.")
+    fun apply(file: File, recipe: String, feature: String) {
+        val entries = recipe.trim().lines().map { line ->
+            val (at, old, new) = line.trim().split(' ')
+            Edit(at.toInt(16), old.toLong(16).toInt(), new.toLong(16).toInt())
         }
         RandomAccessFile(file, "rw").use { so ->
-            val table = so.profile()
-            val entries = table.getValue(feature).trim().lines().map { line ->
-                val (at, old, new) = line.trim().split(' ')
-                Edit(at.toInt(16), old.toLong(16).toInt(), new.toLong(16).toInt())
-            }
-            // Preflight the entire feature before writing anything. The row filter is shared.
-            // Its two opt-in branch slots may already be active when reapplying a patch.
-            val active = if (feature == "ROW_LOOP") listOf("ORDERS", "OFFERS").associate {
-                val (at, _, new) = table.getValue(it).trim().split(' ')
-                at.toInt(16) to new.toLong(16).toInt()
-            } else emptyMap()
-            val pending = entries.filter { edit ->
+            for (edit in entries) {
                 so.seek(edit.offset.toLong())
-                val actual = Integer.reverseBytes(so.readInt())
-                when {
-                    actual == edit.replacement || actual == active[edit.offset] -> false
-                    actual == edit.original -> true
-                    else -> throw PatchException("Unexpected Botslab $feature instruction at 0x${edit.offset.toString(16)}")
-                }
+                if (Integer.reverseBytes(so.readInt()) != edit.original)
+                    throw PatchException("Conflicting Botslab $feature edit at 0x${edit.offset.toString(16)}")
             }
-            for (edit in pending) {
+            for (edit in entries) {
                 so.seek(edit.offset.toLong())
                 so.writeInt(Integer.reverseBytes(edit.replacement))
             }
         }
     }
+
+    // key, reference coordinate, leading bytes, number of instructions, two lookup
+    // words and a 64-bit fingerprint over the entire normalized instruction window.
+    // Coordinates below measure relative distances, never absolute write addresses.
+    private val windows232 = """
+        SINGLE_TAB 3a165a0 64 208 a90041e0 f9400364 25100518465bd1b2
+        STORE 3a12aa4 64 762 8b1c8021 f84003a0 1e906a009f104531
+        SUPPORT 3a13da0 64 215 f84003a0 8b030839 c0b6252a56b1f426
+        ACTIVITY 3a11fd8 64 285 f84003a1 94000000 abf897b399aa9899
+        SECURE_TAB 3a123e4 64 266 b8400061 8b1c8021 e92d25910c35aa3e
+        INTELLIGENCE 3a127a8 64 218 aa0003e1 f84003a0 e5763c3e9c211be3
+        SHIELD 3a03b60 64 66 aa0003e2 aa1603e1 e8bbb40231f5103f
+        INBOX 3a03c00 64 50 91000465 f80003a5 de9908344a90c13d
+        BANNERS 3a425f8 64 102 a9bf79fd aa0f03fd d2d88bcf03c2d7cd
+        REMINDERS 1e9e988 64 75 f9400360 94000000 a1fdf9fae8b42a65
+        REMINDERS 1e9ecac 64 49 f80003a1 f9400350 dcee0d27a0457c8a
+        REMINDERS 21dce20 64 122 91400370 f9400210 7e5d65fbf1897994
+        REMINDERS 33502b8 64 135 b8000020 aa0103e2 f2a9f8ffcdaccc2d
+        HOME_ADS 25659b0 64 72 8b1c8021 f80003a1 ee5e2289a75f3564
+        HOME_ADS 2567adc 64 86 b8400004 8b1c8084 53a48eae5039e30f
+        HOME_ADS 3a063ac 64 49 b8000001 910082c1 3553f305477d809b
+        HOMEBASE 2c961e8 64 48 f9400364 94000000 ad24e05f6fe8bde8
+        CAMERA 36fa750 64 102 54000c09 d2800041 23aaecd4f4ac874
+        CAMERA 36fa984 64 49 f84003a0 b8400001 e404d1aba377c539
+        DOORBELL 2a66700 64 135 f84003a2 b8400040 4b0fce20ebcb41dd
+        LIVE_BANNERS 3433ae0 64 49 b8000020 385ff030 98e9500bb10e941e
+        LIVE_BANNERS 3433cfc 64 49 f84003a0 b8400001 5434e89cffee1cd7
+        LIVE_BANNERS 3444bec 64 49 94000000 acc109e1 e63f40e09e2212a3
+        LIVE_BANNERS 34605a8 64 49 f84003a1 b8000001 ded6993af9d93608
+        LIVE_BANNERS 3474884 64 49 94000000 aa0003e1 2c7df4105a2fc685
+        LIVE_BANNERS 3474b88 64 87 f84003b0 9140037e b68b1c43fdada5a7
+        FLOATING 3521584 64 49 a8c179fd d65f03c0 fc2afdda10fcf966
+        FLOATING 3896360 64 49 94000000 aa0003e1 6cb03903ca234338
+        FLOATING 39152c8 64 49 b8000001 91400361 6fb8ad7f116d73be
+        FLOATING 3969188 64 49 f9400000 b8000020 33059accb1177b0f
+        RECORDER 2ab88b4 384 130 94000000 91400371 86b3ee26345a2ae
+        RECORDER 2bc3c44 384 130 91400363 f9400063 8954b4ccf0cc3837
+        RECORDER 2be55d0 384 130 f84003a0 f80003a1 7a6151e819a6358c
+        PROFILE_BANNERS 3a461b8 64 49 91400370 f9400210 4c2013ed1d990b4b
+        PROFILE_BANNERS 3a47504 64 64 9140037e f94003de 747f7de3bb3cc042
+        ROW_LOOP 3a4307c 64 469 d65f03c0 94000000 c7f45c2732c5e4d0
+        CLASSIC 2d20a94 32 70 aa0303e0 aa0203e3 85b2557a033b773a
+        MODERN 2d469e4 32 66 385ff030 385ff011 eee9ccf48000b8da
+        TAPS 2d22838 0 112 a9bf79fd aa0f03fd 10f0423a1db93780
+        CHANNEL 2ceb6fc 0 25 a9bf79fd aa0f03fd 7db1a3fed54270e7
+        ICONS 3a44590 216 103 a8c179fd d65f03c0 e67b3f5853fcaeff
+    """.trimIndent()
+
+    private val windows300 = """
+        SINGLE_TAB 47ace78 64 208 a90041e0 f9400364 25100518465bd1b2
+        STORE 47a53e4 64 768 8b1c8021 f84003a0 a7ef49bf8e536116
+        SUPPORT 47a6710 64 215 f84003a0 8b030839 c0b6252a56b1f426
+        ACTIVITY 47a4918 64 285 f84003a1 94000000 9e7dc08f1ca76719
+        SECURE_TAB 47a4d24 64 266 b8400061 8b1c8021 31064521afa4f83f
+        INTELLIGENCE 47a50e8 64 218 aa0003e1 f84003a0 e6bae6f524470523
+        SHIELD 479846c 64 66 aa0003e2 aa1603e1 e8bbb40231f5103f
+        INBOX 479850c 64 50 91000465 f80003a5 de9908344a90c13d
+        BANNERS 47de7f8 64 102 a9bf79fd aa0f03fd d2d88bcf03c2d7cd
+        REMINDERS 2263308 64 203 f9400360 94000000 a84a52a05be2202d
+        REMINDERS 2265088 64 122 91400370 f9400210 7e5d65fbf1897994
+        REMINDERS 40d4fec 64 135 b8000020 aa0103e2 f2a9f8ffcdaccc2d
+        HOME_ADS 33c02b0 64 72 8b1c8021 f80003a1 ee5e2289a75f3564
+        HOME_ADS 33c23dc 64 86 b8400004 8b1c8084 53a48eae5039e30f
+        HOME_ADS 479aeb0 64 49 b8000001 910082c1 996b754b12be89b
+        HOMEBASE 3b0fa70 64 48 f9400364 94000000 ad24e05f6fe8bde8
+        CAMERA 37ad8ac 64 48 f84000a0 d34c7c00 4922b9d3893b65d8
+        CAMERA 448651c 64 102 54000c09 d2800041 23aaecd4f4ac874
+        CAMERA 4486750 64 49 f84003a0 b8400001 e404d1aba377c539
+        DOORBELL 38de9d0 64 135 f84003a2 b8400040 4b0fce20ebcb41dd
+        LIVE_BANNERS 41bb69c 64 49 b8000020 385ff030 98d4cb4e6d54481e
+        LIVE_BANNERS 41bb8b8 64 49 f84003a0 b8400001 5434e89cffee1cd7
+        LIVE_BANNERS 41ccf00 64 49 94000000 acc109e1 70452ba86b68882
+        LIVE_BANNERS 41e95f4 64 49 f84003a1 b8000001 a31f0fd447232dc8
+        LIVE_BANNERS 41fd940 64 49 94000000 aa0003e1 2c696f5316757a85
+        LIVE_BANNERS 41fdc44 64 96 f84003b0 9140037e bbe5831fd8341c95
+        FLOATING 42ab944 64 49 a8c179fd d65f03c0 fc2afdda10fcf966
+        FLOATING 462540c 64 49 94000000 aa0003e1 6cb03903ca234338
+        FLOATING 46a4418 64 49 b8000001 91400361 6fb8ad7f116d73be
+        FLOATING 46fb45c 64 49 f9400000 b8000020 33059accb1177b0f
+        RECORDER 39306dc 384 130 94000000 91400371 86b3ee26345a2ae
+        RECORDER 3a389e4 384 130 91400363 f9400063 8954b4ccf0cc3837
+        RECORDER 3a59ae0 384 130 f84003a0 f80003a1 7a6151e819a6358c
+        PROFILE_BANNERS 47e23b8 64 49 91400370 f9400210 4c2013ed1d990b4b
+        PROFILE_BANNERS 47e3704 64 64 9140037e f94003de 747f7de3bb3cc042
+        ROW_LOOP 47df27c 64 469 d65f03c0 94000000 c7f45c2732c5e4d0
+        CLASSIC 3bc84e0 32 70 aa0303e0 aa0203e3 85b2557a033b773a
+        MODERN 3bee584 32 66 385ff030 385ff011 eee9ccf48000b8da
+        TAPS 3bca2ec 0 112 a9bf79fd aa0f03fd 10f0423a1db93780
+        CHANNEL 3b69ed8 0 25 a9bf79fd aa0f03fd 7db1a3fed54270e7
+        ICONS 47e0790 216 103 a8c179fd d65f03c0 e67b3f5853fcaeff
+    """.trimIndent()
 
     // SINGLE_TAB uses the original empty bar return when the tagged length is <= 2.
     // STORE skips all three store constructors, including the DynamicH5 tabMall variant.

@@ -4,9 +4,11 @@ No Android SDK or application binaries are included.
 """
 from io import BytesIO
 from itertools import product
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
 from pathlib import Path
 import re
-from struct import pack_into, unpack_from
 import sys
 from zipfile import ZipFile
 
@@ -108,23 +110,24 @@ def tests():
         print(version, "independent drawer flags and packed slivers OK")
 
 
-def check_xapk(path):
-    with ZipFile(path) as package:
-        with ZipFile(BytesIO(package.read("config.arm64_v8a.apk"))) as split:
-            data = bytearray(split.read("lib/arm64-v8a/libapp.so"))
-    profile = re.search('id == "' + data[0x1d8:0x1e8].hex() + r'" && length\(\) == (\d+)L -> v(\d+)', text)
-    assert profile and int(profile[1]) == len(data)
-    staged = {}
-    for edits in profiles[profile[2]].values():
-        for offset, before, after in edits:
-            actual, = unpack_from("<I", data, offset)
-            assert actual == before, hex(offset)
-            pack_into("<I", data, offset, after)
-            staged[offset] = after
-    print(path, len(staged), "distinct instruction sites verified against original ARM64 split")
+def check_binaries(paths):
+    with TemporaryDirectory() as directory:
+        files = []
+        for i, path in enumerate(paths):
+            with ZipFile(path) as package:
+                with ZipFile(BytesIO(package.read("config.arm64_v8a.apk"))) as split:
+                    target = Path(directory) / f"app{i}.so"
+                    target.write_bytes(split.read("lib/arm64-v8a/libapp.so"))
+                    files.append(str(target))
+        compiler = ["javac"] if shutil.which("javac") else ["java", "-m", "jdk.compiler/com.sun.tools.javac.Main"]
+        subprocess.run(compiler + ["-d", directory,
+            "patches/src/main/java/cv/nguoiquanli/nqlpatches/patches/botslab/BotslabResolver.java",
+            "extensions/extension/src/main/java/cv/nguoiquanli/nqlpatches/extension/botslab/Choices.java",
+            "tests/BotslabSettingsTest.java"], check=True)
+        subprocess.run(["java", "-cp", directory,
+            "cv.nguoiquanli.nqlpatches.extension.botslab.BotslabSettingsTest", *files], check=True)
 
 
 if __name__ == "__main__":
     tests()
-    for arg in sys.argv[1:]:
-        check_xapk(arg)
+    check_binaries(sys.argv[1:])

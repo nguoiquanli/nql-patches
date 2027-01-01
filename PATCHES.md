@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v5.1.2** (`main`) · **98 patches** across **4 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v5.1.2** (`main`) · **99 patches** across **4 apps** · back to [README](README.md)
 
 ---
 
@@ -12,6 +12,7 @@
 
 | Patch | Details |
 |---|---|
+| **Botslab patch settings** | Manage installed patches from NQL Tweaks in Botslab settings. Apply changes on restart. |
 | **Disable Botslab Facebook app events** | Disable automatic Facebook SDK event logging. |
 | **Disable Botslab Firebase Analytics** | Deactivate Firebase Analytics without disabling push notifications. |
 | **Disable Botslab review prompts** | Disable remote rating campaigns for Amazon and the online store. |

@@ -3,30 +3,62 @@ package cv.nguoiquanli.nqlpatches.patches.botslab
 
 import app.morphe.patcher.patch.*
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
+import app.morphe.patcher.util.smali.ExternalLabel
 import org.w3c.dom.Element
 
-private fun botslabApp(targets: List<AppTarget>) = Compatibility(
-    targets = targets,
+private val botslab = Compatibility(
+    targets = listOf(AppTarget(version = null)),
     name = "Botslab", packageName = "com.visualworld.cloudsmart",
     apkFileType = ApkFileType.XAPK, appIconColor = 0x247AFF,
     signatures = setOf("5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"),
 )
 
-private val botslab = botslabApp(listOf(AppTarget(version = null)))
+private const val EXT = "Lcv/nguoiquanli/nqlpatches/extension/botslab/Settings;"
+private const val ASSETS = "assets/nql_botslab/"
+private val runtime = bytecodePatch { extendWith("extensions/extension.mpe") }
+
+private fun MutableMethod.canGuard(): Boolean {
+    val args = parameterTypes.sumOf { if (it.toString() in setOf("J", "D")) 2L else 1L }.toInt()
+    return (implementation?.registerCount ?: 0) > args + (if (accessFlags and 8 == 0) 1 else 0)
+}
+
+private fun guard(methods: List<MutableMethod>, key: String, stop: String) {
+    if (methods.isEmpty()) return
+    if (!methods.all { it.canGuard() }) {
+        println("Botslab $key skipped: no safe local register")
+        return
+    }
+    methods.forEach { method ->
+        method.addInstructionsWithLabels(0, """
+            const-string v0, "$key"
+            invoke-static {v0}, $EXT->enabled(Ljava/lang/String;)Z
+            move-result v0
+            if-eqz v0, :original
+            $stop
+        """, ExternalLabel("original", method.getInstruction(0)))
+    }
+    resourceFile(ASSETS + key).writeText("gate")
+}
 
 private fun adGate(title: String, details: String, path: String) = bytecodePatch(
     name = title, description = details, default = true,
 ) {
     compatibleWith(botslab)
     category("Ads")
+    dependsOn(runtime)
     execute {
         val type = "Lcom/qihoo/sdk/qhadsdk/$path;"
+        var present = false
+        classDefForEach { if (it.type == type) present = true }
+        if (!present) return@execute
         val gates = mutableClassDefBy(type).methods.filter {
             it.name in setOf("isNeedShow", "decideShowBusiness") && it.returnType == "Z" &&
                 it.parameterTypes.size in 2..3 && (it.implementation?.registerCount ?: 0) > 0
         }
-        if (gates.isEmpty()) throw PatchException("No matching display gate in $type")
-        gates.forEach { it.addInstructions(0, "const/4 v0, 0x0\nreturn v0") }
+        guard(gates, if (path.startsWith("feed/")) "INLINE" else "INTERSTITIAL", "const/4 v0, 0x0\nreturn v0")
     }
 }
 
@@ -39,9 +71,10 @@ val splash = resourcePatch(
     category("Ads")
     execute {
         val file = get("assets/botslab_support_config.json")
+        if (!file.isFile) return@execute
         val source = file.readText()
         val flag = Regex("""("supportSplashAd"\s*:\s*)(true|false)""")
-        if (flag.findAll(source).count() != 1) throw PatchException("Missing or ambiguous splash ad flag")
+        if (flag.findAll(source).count() != 1) return@execute
         file.writeText(flag.replace(source) { it.groupValues[1] + "false" })
     }
 }
@@ -56,6 +89,7 @@ val events = bytecodePatch(
 ) {
     compatibleWith(botslab)
     category("Privacy")
+    dependsOn(runtime)
     execute {
         val owners = setOf("Lcom/qihoo/qdas/QDasManager;", "Lcom/qihoo/sdk/report/QHStatAgent;",
             "Lcom/qihoo/adsdk/report/QHStatAgent;")
@@ -66,8 +100,7 @@ val events = bytecodePatch(
         val targets = found.flatMap { mutableClassDefBy(it).methods }.filter {
             it.name in names && it.returnType == "V" && it.implementation != null
         }
-        if (targets.isEmpty()) throw PatchException("No supported Qihoo reporters")
-        targets.forEach { it.addInstructions(0, "return-void") }
+        guard(targets, "REPORTS", "return-void")
     }
 }
 
@@ -101,12 +134,13 @@ private fun hide(title: String, details: String, group: String, section: String,
         category(group)
         execute {
             val file = get("assets/flutter_assets/packages/service_common/assets/target_config_botslab.yaml")
+            if (!file.isFile) return@execute
             val source = file.readText()
             val lines = source.lines().toMutableList()
             val heading = Regex("""^([\w-]+):\s*(?:#.*)?$""")
             val flag = Regex("""^( +)([\w-]+):\s*(true|false)\s*(?:#.*)?$""")
             var active = false
-            val seen = mutableSetOf<String>()
+            val original = mutableMapOf<String, String>()
             lines.forEachIndexed { index, line ->
                 if (line.isBlank() || line.trimStart().startsWith("#")) return@forEachIndexed
                 if (!line.first().isWhitespace()) {
@@ -117,10 +151,11 @@ private fun hide(title: String, details: String, group: String, section: String,
                 val match = flag.matchEntire(line) ?: return@forEachIndexed
                 val key = match.groupValues[2]
                 if (key !in keys) return@forEachIndexed
-                if (!seen.add(key)) throw PatchException("Duplicate Botslab flag: $section.$key")
+                if (original.put(key, line) != null) return@execute
                 lines[index] = line.replaceRange(match.groups[3]!!.range, "false")
             }
-            if (seen.size != keys.size) throw PatchException("Missing Botslab flags in $section: ${keys.toSet() - seen}")
+            if (original.isEmpty()) return@execute
+            get(ASSETS + keys.first()).writeText((listOf(section) + original.values).joinToString("\n"))
             file.writeText(lines.joinToString(if ("\r\n" in source) "\r\n" else "\n"))
         }
     }
@@ -155,9 +190,11 @@ val deviceStore = resourcePatch(
     category("Promotions")
     execute {
         val file = get("assets/flutter_assets/packages/domain_common/assets/jsons/botslabCapability.json")
+        if (!file.isFile) return@execute
         val source = file.readText()
         val flag = Regex("""("aiLab"\s*:\s*\{[^{}]*?"supportMall"\s*:\s*)(true|false)""")
-        if (!flag.containsMatchIn(source)) throw PatchException("No Botslab AI store flags")
+        if (!flag.containsMatchIn(source)) return@execute
+        get(ASSETS + "AI_STORE").writeText(source)
         file.writeText(flag.replace(source) { it.groupValues[1] + "false" })
     }
 }
@@ -166,25 +203,79 @@ val deviceStore = resourcePatch(
 // Never fall back to an Android mask, forced accessibility or an older Home layout.
 private const val SNAPSHOT = "lib/arm64-v8a/libapp.so"
 
-private val flutterBuilds = botslabApp(
-    targets = listOf(AppTarget(version = "3.0.0"), AppTarget(version = "2.32.0")),
-)
+// Dependencies execute once per patch run. Resolve before changing any shared
+// windows. Keep separate APK workspaces independent when patching in parallel.
+private val resolutions = java.util.concurrent.ConcurrentHashMap<java.io.File, Map<String, String>>()
+
+private val discoverUi = resourcePatch {
+    execute {
+        val file = get(SNAPSHOT)
+        resolutions[file] = BotslabUi.discover(file)
+    }
+    finalize { resolutions.remove(get(SNAPSHOT)) }
+}
+
+private fun applyFeature(feature: String) {
+    val file = resourceFile(SNAPSHOT)
+    val plan = resolutions.getValue(file)
+    val recipe = plan[feature]
+    if (recipe == null || (feature in setOf("ORDERS", "OFFERS") && "ROW_LOOP" !in plan)) {
+        println("Botslab $feature skipped: no unique compatible builder")
+        return
+    }
+    BotslabUi.apply(file, recipe, feature)
+    if (feature != "SETTINGS") resourceFile(ASSETS + feature).writeText(recipe)
+}
 
 private val singleTab = resourcePatch {
-    execute { BotslabUi.apply(get(SNAPSHOT), "SINGLE_TAB") }
+    dependsOn(discoverUi)
+    execute { applyFeature("SINGLE_TAB") }
 }
 
 private val drawerRows = resourcePatch {
-    execute { BotslabUi.apply(get(SNAPSHOT), "ROW_LOOP") }
+    dependsOn(discoverUi)
+    execute { applyFeature("ROW_LOOP") }
+}
+
+val botslabSettings = bytecodePatch(
+    name = "Botslab patch settings",
+    description = "Manage installed patches from NQL Tweaks in Botslab settings. Apply changes on restart.",
+    default = true,
+) {
+    compatibleWith(botslab)
+    category("Interface")
+    dependsOn(runtime, discoverUi)
+    execute {
+        if ("SETTINGS" !in resolutions.getValue(resourceFile(SNAPSHOT))) {
+            println("Botslab settings skipped: unsupported Flutter settings layout")
+            return@execute
+        }
+        val methods = mutableClassDefBy("Lio/flutter/embedding/engine/FlutterJNI;").methods
+        val init = methods.singleOrNull {
+            it.name == "init" && it.accessFlags and 8 == 0 && it.implementation != null &&
+                it.parameterTypes.take(2).map { type -> type.toString() } == listOf("Landroid/content/Context;", "[Ljava/lang/String;")
+        } ?: return@execute
+        val message = methods.singleOrNull {
+            it.name == "handlePlatformMessage" && it.accessFlags and 8 == 0 && it.implementation != null &&
+                it.parameterTypes.take(2).map { type -> type.toString() } == listOf("Ljava/lang/String;", "Ljava/nio/ByteBuffer;")
+        } ?: return@execute
+        init.addInstructions(0, "invoke-static/range {p1 .. p2}, $EXT->prepare(Landroid/content/Context;[Ljava/lang/String;)V")
+        message.addInstructions(0, """
+            invoke-static/range {p1 .. p2}, $EXT->route(Ljava/lang/String;Ljava/nio/ByteBuffer;)Ljava/nio/ByteBuffer;
+            move-result-object p2
+        """)
+        applyFeature("SETTINGS")
+    }
 }
 
 private fun nativeUi(title: String, details: String, group: String, feature: String) =
     resourcePatch(name = title, description = details, default = true) {
-        compatibleWith(flutterBuilds)
+        compatibleWith(botslab)
+        dependsOn(discoverUi)
         category(group)
         if (group == "Navigation") dependsOn(singleTab)
         if (feature == "ORDERS" || feature == "OFFERS") dependsOn(drawerRows)
-        execute { BotslabUi.apply(get(SNAPSHOT), feature) }
+        execute { applyFeature(feature) }
     }
 
 val store = nativeUi("Hide Botslab store tab",
