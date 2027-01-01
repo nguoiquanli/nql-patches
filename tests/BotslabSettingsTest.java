@@ -11,7 +11,7 @@ import java.util.regex.*;
 public final class BotslabSettingsTest {
     private static void check(boolean ok) { if (!ok) throw new AssertionError(); }
 
-    private static final Set<String> CAMERA_AND_PRIVACY=Set.of("MARKETING","DEVICE_OFFERS","CAMERA_TABS","LIVE_OFFER");
+    private static final Set<String> CAMERA_AND_PRIVACY=Set.of("MARKETING","DEVICE_OFFERS","LIVE_OFFER");
 
     private static void verify300(File file,String pattern,Map<String,String> profile) throws Exception {
         Map<String,String> plan=BotslabResolver.discover(file,new String[]{pattern},List.of(profile));
@@ -19,18 +19,35 @@ public final class BotslabSettingsTest {
         Botslab300.extend(plan);
         Set<String> runtime=Set.of("GRAY","BLACK","VI");
         try (RandomAccessFile out=new RandomAccessFile(file,"rw")) {
-            for (String key:plan.keySet()) if (!runtime.contains(key)) Choices.apply(out,plan.get(key));
+            for (String key:plan.keySet())
+                if (!runtime.contains(key) && !key.startsWith("TABS_")) Choices.apply(out,plan.get(key));
             for (String locale:List.of("EN","VI")) {
                 if ("VI".equals(locale)) Choices.apply(out,plan.get(locale));
                 for (String theme:List.of("BLACK","GRAY","ORIGINAL")) {
                     if (runtime.contains(theme)) Choices.apply(out,plan.get(theme));
-                    for (int mask=0;mask<16;mask++) {
-                        int i=0;
+                    for (int bits=0;bits<8;bits++) {
                         Set<String> off=new HashSet<>();
-                        for (String id:CAMERA_AND_PRIVACY) if ((mask & (1<<i++))!=0) off.add(id);
+                        for (Choices c:Choices.ALL) {
+                            if (c.id.equals("OFFERS") && (bits&1)!=0 ||
+                                c.id.equals("ORDERS") && (bits&2)!=0 ||
+                                c.id.equals("MARKETING") && (bits&4)!=0) c.toggle(off,false);
+                        }
                         List<String> restore=Choices.restore(plan.keySet(),off);
-                        check(new HashSet<>(restore).equals(off));
+                        check(restore.contains("ROW_LOOP")==((bits&3)==3));
                         for (String id:restore) Choices.undo(out,plan.get(id));
+                        for (int mask=0;mask<8;mask++) {
+                            int bit=1;
+                            for (Choices c:Choices.ALL) if (c.kind==Choices.TAB) {
+                                c.toggle(off,(mask&bit)!=0);
+                                bit<<=1;
+                            }
+                            check(Choices.tabs(plan.keySet(),off)==mask);
+                            if (mask==0) continue;
+                            String recipe=plan.get("TABS_"+mask);
+                            Choices.apply(out,recipe);
+                            Choices.undo(out,recipe);
+                        }
+                        Collections.reverse(restore);
                         for (String id:restore) Choices.apply(out,plan.get(id));
                     }
                     if (runtime.contains(theme)) Choices.undo(out,plan.get(theme));
@@ -41,7 +58,7 @@ public final class BotslabSettingsTest {
             Choices.undo(out,plan.get("SETTINGS"));
         }
         check(Botslab300.matches(file));
-        System.out.println("3.0.0 verified 96 camera, privacy, language and theme combinations with byte-exact rollback");
+        System.out.println("3.0.0 verified 384 tab, offer, order, privacy, language and theme combinations with byte-exact rollback");
     }
 
     private static void verify(String path, String[] patterns, List<Map<String,String>> profiles) throws Exception {
@@ -51,9 +68,10 @@ public final class BotslabSettingsTest {
         check(found.size()==33 && found.containsKey("SETTINGS"));
         boolean compact="".equals(found.get("SUPPORT"));
         check(compact=="".equals(found.get("HOMEBASE")));
-        for (Choices c:Choices.ALL) if(c.kind!=Choices.GATE && !CAMERA_AND_PRIVACY.contains(c.id))
-            check(found.containsKey(c.id) && (!found.get(c.id).isEmpty() ||
-                (compact && (c.id.equals("SUPPORT") || c.id.equals("HOMEBASE")))));
+        for (Choices c:Choices.ALL) if(c.kind!=Choices.GATE && c.kind!=Choices.TAB)
+            for (String id:c.keys) if (!CAMERA_AND_PRIVACY.contains(id))
+            check(found.containsKey(id) && (!found.get(id).isEmpty() ||
+                (compact && (id.equals("SUPPORT") || id.equals("HOMEBASE")))));
         // Every builder in both original APKs must yield the previously verified edit sequence.
         boolean exact=false;
         for (Map<String,String> profile:profiles) {
@@ -89,9 +107,9 @@ public final class BotslabSettingsTest {
                 image.seek(pc);
                 patched.put(pc,image.readInt());
             }
-            for (Choices c:Choices.ALL) if (found.containsKey(c.id)) {
-                check(Choices.restore(found.keySet(),Set.of(c.id)).equals(List.of(c.id)));
-                String recipe=found.get(c.id);
+            for (Choices c:Choices.ALL) for (String id:c.keys) if (found.containsKey(id)) {
+                check(Choices.restore(found.keySet(),Set.of(id)).equals(List.of(id)));
+                String recipe=found.get(id);
                 Choices.undo(image,recipe);
                 Map<Long,Integer> touched=new HashMap<>();
                 for (String row:recipe.trim().split("\n")) {
@@ -152,8 +170,23 @@ public final class BotslabSettingsTest {
     }
     public static void main(String[] args) throws Exception {
         Set<String> ids=new HashSet<>();
-        for (Choices c:Choices.ALL) check(ids.add(c.id));
-        check(ids.size()==37 && ids.containsAll(CAMERA_AND_PRIVACY));
+        for (Choices c:Choices.ALL) for (String key:c.keys) check(ids.add(key));
+        Set<String> assets=Set.of("TABS_7","OFFERS","LIVE_OFFER","DEVICE_OFFERS","ORDERS","my_order");
+        check(Choices.tabs(assets,Choices.load(assets,null,false,true))==0);
+        check(Choices.tabs(assets,Choices.load(assets,Set.of(),false,true))==7);
+        check(Choices.tabs(assets,Choices.load(assets,Set.of("CAMERA_TABS"),false,true))==0);
+        Set<String> off=Choices.load(assets,Set.of("LIVE_OFFER","TAB_SD"),true,true);
+        check(Choices.tabs(assets,off)==3 && Choices.tabs(Set.of(),off)==0);
+        check(Choices.restore(assets,off).equals(List.of("OFFERS","LIVE_OFFER","DEVICE_OFFERS")));
+        for (Choices c:Choices.ALL) if (c.id.equals("OFFERS")) c.toggle(off,true);
+        check(Choices.restore(assets,off).isEmpty());
+        check(Choices.load(assets,off,true,true).equals(off));
+        Map<String,String> recipes=new HashMap<>();
+        Botslab300.extend(recipes);
+        if (System.getProperty("botslab.test.dir")!=null)
+            for (String key:recipes.keySet())
+                Files.writeString(Paths.get(System.getProperty("botslab.test.dir"),key),recipes.get(key));
+        check(ids.size()==39 && ids.containsAll(CAMERA_AND_PRIVACY));
         ids.removeAll(CAMERA_AND_PRIVACY);
         ids.add("SINGLE_TAB"); ids.add("ROW_LOOP");
         check(!Choices.restore(ids,Set.of("STORE")).contains("SINGLE_TAB"));

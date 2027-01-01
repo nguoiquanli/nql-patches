@@ -37,11 +37,18 @@ public final class Botslab300 {
         // Take the existing no-strip branches before constructing the fixed-height
         // wrapper for portrait, secondary, ecology and AI camera layouts. Do not
         // remove any pages or change the controller index.
-        plan.put("CAMERA_TABS",
+        plan.put("TABS_7",
                 "42b7824 37200140 1400000a\n" +
                 "44d5140 37200160 1400000b\n" +
                 "44d6114 37200300 14000018\n" +
-                "44d72c0 37200160 1400000b\n");
+                "44d72c0 37200160 1400000b\n" +
+                "44d363c a9bf79fd f9633760\n" +
+                "44d3640 aa0f03fd d65f03c0\n" +
+                "44d5188 a9bf79fd f9633760\n" +
+                "44d518c aa0f03fd d65f03c0\n" +
+                "44d6190 a9bf79fd f9633760\n" +
+                "44d6194 aa0f03fd d65f03c0\n");
+        for (int mask=1;mask<7;mask++) plan.put("TABS_"+mask, cameraTabs(mask));
 
         // Remove the divided camera and doorbell subscription rows, dedicated
         // service headings, activation rows and revamp header chips. Skip the inline
@@ -112,7 +119,7 @@ public final class Botslab300 {
                 "3f5fa18 910082c1 aa1603e1\n");
 
         // Reuse the two debug callbacks as platform messages. Their skipped prefixes
-        // contain leaf loops for the classic and current list. Shift compressed references
+        // share a leaf loop for the classic and current list. Shift compressed references
         // backwards inside the same array with no allocation, then use the original
         // store and write barrier for the new first item before the General group.
         // Two debug-only Text records share the same 38 bytes after adding an inherited
@@ -138,8 +145,9 @@ public final class Botslab300 {
                 "12e1540 818181e6 b90d2b81\n" +
                 "12e1550 ea2a0181 cf618181\n" +
                 "3bc84e0 37200700 d503201f\n" +
-                "3bc8598 8b020839 14000765\n" +
-                "3bca328 f85f03a0 1400000b\n" +
+                "3bc8598 8b020839 94000765\n" +
+                "3bc859c 91003f39 d503201f\n" +
+                "3bca328 f85f03a0 14000017\n" +
                 "3bca32c b840f003 8b020839\n" +
                 "3bca330 8b1c8063 91003f39\n" +
                 "3bca334 f81e83a3 91003c30\n" +
@@ -149,7 +157,7 @@ public final class Botslab300 {
                 "3bca344 94498654 b9000331\n" +
                 "3bca348 f9405f61 d1001339\n" +
                 "3bca34c f81f03a0 17fffffb\n" +
-                "3bca350 978f5a68 17fff894\n" +
+                "3bca350 978f5a68 d65f03c0\n" +
                 "3bca354 aa0003e3 d503201f\n" +
                 "3bca358 f85f03a0 d503201f\n" +
                 "3bca35c f81e03a3 d503201f\n" +
@@ -171,17 +179,17 @@ public final class Botslab300 {
                 "3bca39c f90001f0 a90041f6\n" +
                 "3bca3a0 f9402f64 f9429364\n" +
                 "3bca3a4 9798fc6a 944677d6\n" +
-                "3bca40c f85f03a0 1400000b\n" +
-                "3bca410 b8413003 8b020839\n" +
-                "3bca414 8b1c8063 91003f39\n" +
-                "3bca418 f81e83a3 91003c30\n" +
-                "3bca41c 91437f61 eb10033f\n" +
-                "3bca420 f9476021 540000a0\n" +
-                "3bca424 aa1603e2 b85fc331\n" +
-                "3bca428 9449861b b9000331\n" +
-                "3bca42c f9405f61 d1001339\n" +
-                "3bca430 f81f03a0 17fffffb\n" +
-                "3bca434 978f5a2f 1400907c\n" +
+                "3bca40c f85f03a0 14000017\n" +
+                "3bca410 b8413003 d503201f\n" +
+                "3bca414 8b1c8063 d503201f\n" +
+                "3bca418 f81e83a3 d503201f\n" +
+                "3bca41c 91437f61 d503201f\n" +
+                "3bca420 f9476021 d503201f\n" +
+                "3bca424 aa1603e2 d503201f\n" +
+                "3bca428 9449861b d503201f\n" +
+                "3bca42c f9405f61 d503201f\n" +
+                "3bca430 f81f03a0 d503201f\n" +
+                "3bca434 978f5a2f d503201f\n" +
                 "3bca438 aa0003e3 d503201f\n" +
                 "3bca43c f85f03a0 d503201f\n" +
                 "3bca440 f81e03a3 d503201f\n" +
@@ -204,7 +212,8 @@ public final class Botslab300 {
                 "3bca484 f9402f64 f9429364\n" +
                 "3bca488 9798fc31 9446779d\n" +
                 "3bee584 54000621 d503201f\n" +
-                "3bee61c 8b020839 17ff6f7d\n");
+                "3bee61c 8b020839 97ff6f44\n" +
+                "3bee620 91003f39 d503201f\n");
 
         // Switch only the Text data reference, after applying SETTINGS.
         plan.put("VI",
@@ -366,5 +375,149 @@ public final class Botslab300 {
                 "495cb9c f9415021 f9414c21\n" +
                 "495e5e4 91415b60 91483760\n" +
                 "495e5e8 f943f000 f945e400\n");
+        plan.put("BLACK",plan.get("BLACK")+surfaces(0x18250,0x254988));
+        plan.put("GRAY",plan.get("GRAY")+surfaces(0x20dbc8,0x20e0c0));
+    }
+
+    private static final int NOP=0xd503201f;
+
+    private static void edit(StringBuilder out,int pc,int oldWord,int newWord) {
+        if (oldWord!=newWord) out.append(Integer.toHexString(pc)).append(' ')
+                .append(Integer.toHexString(oldWord)).append(' ').append(Integer.toHexString(newWord)).append('\n');
+    }
+
+    // Flutter AOT object pool loads use PP (x27) and an aligned byte offset.
+    private static int page(int reg,int offset) {
+        return 0x91400360 | ((offset>>>12)<<10) | reg;
+    }
+    private static int load(int reg,int offset) {
+        return 0xf9400000 | ((offset&4095)<<7) | reg<<5 | reg;
+    }
+
+    // Both controllers publish a fresh growable list AFTER device capability checks.
+    // Compact that list before projecting tabs and pages. Keep x1 (model), x3 (list)
+    // and x4 (named arguments) intact. No allocations or calls while moving compressed
+    // references within the same backing array. The two regions are skipped by
+    // SETTINGS callbacks even when no tab filter is installed.
+    private static String cameraTabs(int mask) {
+        boolean exclude=Integer.bitCount(mask)==1;
+        int type=exclude?mask:7^mask;
+        int player=type==1?0x23c70:type==2?0x17d40:0x137c8; // Live, cloud, card
+        StringBuilder out=new StringBuilder();
+        int entry=0x3bca354;
+        for (int pc:new int[]{0x446c5ac,0x4be5348})
+            edit(out,pc,0xaa0303e0,0x94000000|(((entry-pc)>>2)&0x3ffffff));
+        int[] prefix={
+            0xaa0303e0, 0xb840b065, 0x34000845, // original mov x0,x3; return on zero length
+            0xb840f066, 0x8b1c80c6,             // x6 = decompressed backing array
+            0xd2800007, 0xd2800008, 0xd280000d, // kept, scanned (tagged), selected
+            page(12,player), load(12,player),
+            0x8b0804c9, 0x14000024              // x9 = data + scanned*2; continue in second region
+        };
+        int[] filter={
+            0xb840f12a, 0x8b1c814b, 0xb840716b, // config, config.playerType
+            0x6b0c017f, exclude?0x540000c0:0x540000c1,
+            0x8b0704c9, 0xb800f12a, 0x910008e7, // copy retained reference, increment kept
+            0x6b02017f, 0x9a8d004d,             // remember retained requested type
+            0x91000908, 0x6b05011f, 0x54fff9eb, // advance, loop to 0x3bca37c
+            0x35000047, 0xd2800047, 0xb800b067, // keep first if no requested page is supported
+            0xb50000ad,                         // requested selection still available
+            0xb840f0ca, 0x8b1c814a, 0xb8407142, 0x8b1c8042, // select first retained type
+            0xd65f03c0
+        };
+        for (int i=0;i<prefix.length;i++) edit(out,entry+4*i,NOP,prefix[i]);
+        for (int i=0;i<filter.length;i++) edit(out,0x3bca410+4*i,NOP,filter[i]);
+        return out.toString();
+    }
+
+    private static void color(StringBuilder out,int pc,int reg,int oldOffset,int offset) {
+        replaceLoad(out,pc,reg,page(reg,oldOffset),load(reg,oldOffset),offset);
+    }
+
+    private static void replaceLoad(StringBuilder out,int pc,int reg,int first,int second,int offset) {
+        edit(out,pc,first,page(reg,offset));
+        edit(out,pc+4,second,load(reg,offset));
+    }
+
+    // The palette records alone do not reach per-widget colors. Target the individual
+    // consumers, never the shared Color constants used by imagery, switches or alerts.
+    private static String surfaces(int background,int card) {
+        StringBuilder out=new StringBuilder();
+        final int white=0x18308, secondary=0x879b8, darkInk=0x55100, muted=0x55d58;
+        // Home also paints two WebPs over its gradient. Omit just the decorative
+        // top layer and use the space to tint the opaque lower Image.color (field
+        // 35) before returning. Keep its size, fit and the shortcut stack intact.
+        edit(out,0x3b41fbc,0xfc5b03a0,0x14000036);
+        edit(out,0x4798df0,0xaa1d03ef,0x17cea474);
+        replaceLoad(out,0x3b41fc0,1,0xd2800042,0xa9450740,background);
+        edit(out,0x3b41fc8,0x91004000,0xb8023001);
+        edit(out,0x3b41fcc,0xeb00003f,0xaa1d03ef);
+        edit(out,0x3b41fd0,0x540021c9,0x14315b89);
+
+        // Home gradient stops, drawer backdrop, label and its dedicated chevron.
+        color(out,0x49fb21c,1,0x253ca0,background==0x18250?background:card);
+        color(out,0x49fb224,2,0x6da80,background);
+        color(out,0x47de97c,16,0x6da80,background);
+        color(out,0x47dd424,30,0x567e0,card);
+        color(out,0x47dfbe8,30,darkInk,white);
+        edit(out,0x12e2f5c,0x8181a047,0x8181bf43); // Icon 707889: 30% black -> light gray
+
+        // Power shortcuts use a white gradient and white border. Keep the radius,
+        // stack spill, glyphs and handlers. Fill BoxDecoration.color instead.
+        for (int pc:new int[]{0x3c435b0,0x3c44300}) {
+            edit(out,pc,0xf85f03a0,page(16,card));
+            edit(out,pc+8,0xb800f020,load(16,card));
+            edit(out,pc+24,0xf85e03a0,0xb8007030);
+            edit(out,pc+28,0xb801b020,NOP);
+        }
+        // Preserve active Do Not Disturb accent and only replace its inactive fill.
+        edit(out,0x3c44f40,0x37200060,0x37200040);
+        edit(out,0x3c44f44,0xaa0103e2,0x14000003);
+        replaceLoad(out,0x3c44f48,1,0x14000002,0xaa1603e2,card);
+        edit(out,0x3c44f50,0xf81f03a2,0xf81f03a1);
+        edit(out,0x3c450bc,0xf85d03a0,NOP);
+        edit(out,0x3c450c0,0xb800f020,NOP);
+        edit(out,0x3c450d0,0xf85c83a0,NOP);
+        edit(out,0x3c450d4,0xb801b020,NOP);
+        color(out,0x3c4368c,2,muted,white);
+        color(out,0x3c443dc,2,muted,white);
+        color(out,0x3c451a0,4,muted,white);
+
+        // Classic Settings omits Scaffold.backgroundColor. Set field 67 and share
+        // the identical tail of the modern Scaffold constructor, including its return.
+        replaceLoad(out,0x3bc85fc,1,0x910082c1,0xb8053001,background);
+        edit(out,0x3bc8604,0xf9657f62,0xb8043001);
+        edit(out,0x3bc8608,0xb8057002,0x910082c1);
+        edit(out,0x3bc860c,0x9100c2c2,0x14009826);
+        replaceLoad(out,0x3bed130,2,0xb8413002,0x8b1c8042,background);
+        color(out,0x3402dfc,1,0xb92a8,background);
+        color(out,0x44e8270,0,0x567e0,card);
+        color(out,0x44e8808,16,white,card);
+        color(out,0x44f2080,1,0x567e0,background);
+        color(out,0x44f1960,0,0x567e0,background);
+
+        // All three tab builders take Container.color from widget field 27.
+        // Match their SafeArea and Scaffold, leaving the player texture alone.
+        replaceLoad(out,0x44d3710,3,0xb841b043,0x8b1c8063,card);
+        for (int pc:new int[]{0x44d5260,0x44d6268})
+            replaceLoad(out,pc,4,0xb841b064,0x8b1c8084,card);
+        edit(out,0x44d4018,0x54000281,0x14000014);
+        color(out,0x44d4068,0,white,background);
+        color(out,0x44d6a14,16,white,background);
+        color(out,0x44d4300,0,0x18250,background);
+        color(out,0x44d6b80,0,0x18250,background);
+        // Mute, idle recording and screenshot. The recording state stays red.
+        for (int pc:new int[]{0x445bbfc,0x445e178,0x4461c24})
+            replaceLoad(out,pc,1,0xb843b001,0x8b1c8021,white);
+        // PTZ center, directional pad and playback speed selector.
+        color(out,0x445db64,4,white,card);
+        color(out,0x445db4c,1,0x317d8,secondary);
+        edit(out,0x445dc58,0xb8023001,0xb8023002); // center uses pad fill, arrows stay white
+        color(out,0x445dc4c,2,0x113fc8,card);
+        color(out,0x44590b4,16,0x567e0,background);
+        color(out,0x445949c,3,white,card);
+        color(out,0x44595e4,3,darkInk,white);
+        color(out,0x44595f0,3,0x317d8,secondary);
+        return out.toString();
     }
 }

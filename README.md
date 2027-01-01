@@ -17,14 +17,14 @@
 <!-- PATCHES_START -->
 | # | App | Patches | Version | Package |
 |---|---|---|---|---|
-| 1 | <img src=".github/assets/apps/com.visualworld.cloudsmart.png" width="24" height="24" align="absmiddle" alt=""> [**Botslab**](PATCHES.md#botslab-comvisualworldcloudsmart) | 42 | `3.0.0` | [`com.visualworld.cloudsmart`](https://play.google.com/store/apps/details?id=com.visualworld.cloudsmart) |
+| 1 | <img src=".github/assets/apps/com.visualworld.cloudsmart.png" width="24" height="24" align="absmiddle" alt=""> [**Botslab**](PATCHES.md#botslab-comvisualworldcloudsmart) | 17 | `3.0.0` | [`com.visualworld.cloudsmart`](https://play.google.com/store/apps/details?id=com.visualworld.cloudsmart) |
 | 2 | <img src=".github/assets/apps/com.facebook.katana.png" width="24" height="24" align="absmiddle" alt=""> [**Facebook**](PATCHES.md#facebook-comfacebookkatana) | 1 | `Any · checked at patch time` | [`com.facebook.katana`](https://play.google.com/store/apps/details?id=com.facebook.katana) |
 | 3 | <img src=".github/assets/apps/com.soundcloud.android.png" width="24" height="24" align="absmiddle" alt=""> [**SoundCloud**](PATCHES.md#soundcloud-comsoundcloudandroid) | 28 | `Any · checked at patch time` | [`com.soundcloud.android`](https://play.google.com/store/apps/details?id=com.soundcloud.android) |
 | 4 | <img src=".github/assets/apps/com.tuya.smart.png" width="24" height="24" align="absmiddle" alt=""> [**Tuya Smart**](PATCHES.md#tuya-smart-comtuyasmart) | 21 | `Any · checked at patch time` | [`com.tuya.smart`](https://play.google.com/store/apps/details?id=com.tuya.smart) |
 | 5 | <img src=".github/assets/universal-icon.svg" width="24" height="24" align="absmiddle" alt=""> [**Universal**](PATCHES.md#universal) | 12 | — | — |
 <!-- PATCHES_END -->
 
-**Botslab** · Use the 3.0.0 XAPK with its ARM64 split or a merged APK. Open **Settings → Patch settings** to choose a theme or change installed features. Saving restarts Botslab and ends the current camera session.
+**Botslab** · Use the 3.0.0 XAPK with its ARM64 split or a merged APK. Open **Settings → Patch settings** to choose a theme, manage subscription offers or hide individual Home shortcuts and camera tabs. Hiding all three camera tabs collapses the bar. Saving restarts Botslab and ends the current camera session.
 
 Localized settings, theme changes and custom Flutter controls can use about 80 MB of private storage. Splash ads and the Facebook and Firebase manifest flags are selected at patch time.
 

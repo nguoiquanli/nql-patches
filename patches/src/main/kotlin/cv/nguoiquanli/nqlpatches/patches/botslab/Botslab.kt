@@ -43,22 +43,28 @@ private fun guard(methods: List<MutableMethod>, key: String, stop: String) {
     resourceFile(ASSETS + key).writeText("gate")
 }
 
-private fun adGate(title: String, details: String, path: String) = bytecodePatch(
-    name = title, description = details, default = true,
+val sdkAds = bytecodePatch(
+    name = "Hide Botslab inline and interstitial ads",
+    description = "Suppress Qihoo feed and interstitial ads while keeping rewarded video.",
+    default = true,
 ) {
     compatibleWith(botslab)
     category("Ads")
     dependsOn(runtime)
     execute {
-        val type = "Lcom/qihoo/sdk/qhadsdk/$path;"
-        var present = false
-        classDefForEach { if (it.type == type) present = true }
-        if (!present) return@execute
-        val gates = mutableClassDefBy(type).methods.filter {
-            it.name in setOf("isNeedShow", "decideShowBusiness") && it.returnType == "Z" &&
-                it.parameterTypes.size in 2..3 && (it.implementation?.registerCount ?: 0) > 0
+        val placements = mapOf(
+            "Lcom/qihoo/sdk/qhadsdk/feed/QHNativeAd;" to "INLINE",
+            "Lcom/qihoo/sdk/qhadsdk/interstitial/QHInterstitialAd;" to "INTERSTITIAL",
+        )
+        val present = mutableSetOf<String>()
+        classDefForEach { if (it.type in placements) present += it.type }
+        for (type in present) {
+            val gates = mutableClassDefBy(type).methods.filter {
+                it.name in setOf("isNeedShow", "decideShowBusiness") && it.returnType == "Z" &&
+                    it.parameterTypes.size in 2..3 && (it.implementation?.registerCount ?: 0) > 0
+            }
+            guard(gates, placements.getValue(type), "const/4 v0, 0x0\nreturn v0")
         }
-        guard(gates, if (path.startsWith("feed/")) "INLINE" else "INTERSTITIAL", "const/4 v0, 0x0\nreturn v0")
     }
 }
 
@@ -78,9 +84,6 @@ val splash = resourcePatch(
         file.writeText(flag.replace(source) { it.groupValues[1] + "false" })
     }
 }
-
-val inlineAds = adGate("Hide Botslab inline ads", "Suppress Qihoo native ad placements inside content.", "feed/QHNativeAd")
-val interstitialAds = adGate("Hide Botslab interstitial ads", "Suppress Qihoo interstitial ads without changing rewarded video.", "interstitial/QHInterstitialAd")
 
 val events = bytecodePatch(
     name = "Disable Botslab usage reporting",
@@ -157,40 +160,6 @@ private fun applyFeature(feature: String) {
     if (feature != "SETTINGS") resourceFile(ASSETS + feature).writeText(recipe)
 }
 
-// Keep Flutter assets intact. Each installed switch owns one reversible recipe,
-// including grouped fields read from separate parts of the brand configuration.
-private fun hide(title: String, details: String, group: String, key: String) =
-    resourcePatch(name = title, description = details, default = true) {
-        compatibleWith(botslab)
-        category(group)
-        dependsOn(discoverUi)
-        execute { applyFeature(key) }
-    }
-
-val profileOrders = hide("Hide Botslab orders", "Remove My Orders from the classic profile.",
-    "Sidebar", "my_order")
-val profileAds = hide("Hide Botslab profile ads", "Hide the folded banner and advertising link on the profile page.",
-    "Ads", "ad_fold_banner")
-val reviews = hide("Disable Botslab review prompts", "Disable remote rating campaigns for Amazon and the online store.",
-    "Ads", "app_amazon_config")
-val aiLab = hide("Hide Botslab AI Lab tab", "Disable the AI Lab entry and its default tab in the brand configuration.",
-    "Navigation", "hasAilab")
-val feedback = hide("Hide Botslab feedback shortcut", "Hide the feedback shortcut at the top of Home.",
-    "Toolbar", "home_feedback_button")
-val multi = hide("Hide Botslab multi-view shortcut", "Disable multi-camera preview on Home.",
-    "Toolbar", "home_multi_screen_preview")
-val compact = hide("Hide Botslab compact view", "Disable the small device view on Home.",
-    "Toolbar", "home_small_view")
-val scene = hide("Hide Botslab add scene shortcut", "Remove the scene shortcut from the Home add menu.",
-    "Toolbar", "home_add_scene")
-val warranty = hide("Hide Botslab extended warranty", "Remove the extended warranty offer in camera settings.",
-    "Promotions", "camera_device_abroad_insurance")
-val aiServices = hide("Hide Botslab AI services", "Remove the AI skills service entry from the profile page.",
-    "Promotions", "common_aiskills_service")
-
-val deviceStore = hide("Hide Botslab device AI store",
-    "Disable AI shop entries in local device capability profiles.", "Promotions", "AI_STORE")
-
 private val singleTab = resourcePatch {
     dependsOn(discoverUi)
     execute { applyFeature("SINGLE_TAB") }
@@ -252,82 +221,61 @@ val botslabSettings = bytecodePatch(
     }
 }
 
-private fun nativeUi(title: String, details: String, group: String, feature: String) =
+// Group by user intent in Morphe. Keep the component recipes separate for
+// rollback, including the shared drawer predicate and single-page layout.
+private fun features(title: String, details: String, group: String, vararg keys: String) =
     resourcePatch(name = title, description = details, default = true) {
         compatibleWith(botslab)
         dependsOn(discoverUi)
         category(group)
         if (group == "Navigation") dependsOn(singleTab)
-        if (feature == "ORDERS" || feature == "OFFERS") dependsOn(drawerRows)
-        execute { applyFeature(feature) }
+        if (group == "Navigation" || group == "Toolbar") dependsOn(botslabSettings)
+        if ("ORDERS" in keys || "OFFERS" in keys) dependsOn(drawerRows)
+        execute { keys.forEach { applyFeature(it) } }
     }
 
-val store = nativeUi("Hide Botslab store tab",
-    "Remove the Store tab, including the overseas and web store variants.",
-    "Navigation", "STORE")
-val support = nativeUi("Hide Botslab Support button",
-    "Remove Support from bottom navigation. Keep Help and Feedback in the drawer.",
-    "Navigation", "SUPPORT")
-val activityTab = nativeUi("Hide Botslab activity tab",
-    "Remove the activity tab from bottom navigation. This hides access to the event feed.",
-    "Navigation", "ACTIVITY")
-val secureTab = nativeUi("Hide Botslab Secure+ tab",
-    "Remove the Secure+ tab from bottom navigation.",
-    "Navigation", "SECURE_TAB")
-val intelligence = nativeUi("Hide Botslab cloud intelligence tab",
-    "Remove the alternate Cloud Intelligence tab from bottom navigation.",
-    "Navigation", "INTELLIGENCE")
-val shield = nativeUi("Hide Botslab Secure+ shortcut",
-    "Remove the promotional shield and its spacing from the Home toolbar.",
-    "Toolbar", "SHIELD")
-val inbox = nativeUi("Hide Botslab Message Center shortcut",
-    "Remove the envelope from the Home toolbar without changing push notifications.",
-    "Toolbar", "INBOX")
-val offers = nativeUi("Hide Botslab drawer offers",
-    "Omit Offers before building drawer rows. Collapse cards with no remaining rows.",
-    "Sidebar", "OFFERS")
-val drawerOrders = nativeUi("Hide Botslab drawer orders",
-    "Omit My Orders before building drawer rows. Keep unrelated entries in the same card.",
-    "Sidebar", "ORDERS")
-val upgrade = nativeUi("Hide Botslab drawer upgrade",
-    "Remove the Secure+ upgrade and cloud recording banners and their separators.",
-    "Sidebar", "BANNERS")
-val membership = nativeUi("Hide Botslab membership reminders",
-    "Suppress purchase prompts and 1, 3 and 7 day renewal reminders without changing subscription status.",
-    "Promotions", "REMINDERS")
-val homeAds = nativeUi("Hide Botslab Home banners",
-    "Skip both Home ad carousels and promotional cards under device groups.",
-    "Ads", "HOME_ADS")
-val homebase = nativeUi("Hide Botslab HomeBase cloud offers",
-    "Remove the Secure+ backup promotion from HomeBase storage.",
-    "Promotions", "HOMEBASE")
-val camera = nativeUi("Hide Botslab camera cloud offers",
-    "Hide recording list banners and the Get Secure+ shortcut where available. Keep My Secure+ and recordings.",
-    "Promotions", "CAMERA")
-val doorbell = nativeUi("Hide Botslab doorbell cloud offers",
-    "Remove the advertising header from doorbell recordings while keeping the recording list.",
-    "Promotions", "DOORBELL")
-val liveAds = nativeUi("Hide Botslab live view banners",
-    "Remove native and web advertising banners from camera live view and alarm lists.",
-    "Ads", "LIVE_BANNERS")
-val floating = nativeUi("Hide Botslab floating ads",
-    "Remove floating promotions on camera and door lock screens.",
-    "Ads", "FLOATING")
-val recorder = nativeUi("Hide Botslab recorder ads",
-    "Omit the floating ad layer on recorder screens while keeping playback controls.",
-    "Ads", "RECORDER")
-val profileBanners = nativeUi("Hide Botslab profile banners",
-    "Remove image ads, guide banners and promotional links from the classic profile layout.",
-    "Promotions", "PROFILE_BANNERS")
+val navigation = features("Customize Botslab navigation",
+    "Choose which Store, Support, Activity, Secure+, Cloud Intelligence and AI Lab tabs to hide in patch settings.",
+    "Navigation", "STORE", "SUPPORT", "ACTIVITY", "SECURE_TAB", "INTELLIGENCE", "hasAilab")
+val toolbar = features("Customize Botslab Home shortcuts",
+    "Manage Message Center, feedback, multi-camera preview, compact view and Add scene individually in patch settings.",
+    "Toolbar", "INBOX", "home_feedback_button", "home_multi_screen_preview", "home_small_view", "home_add_scene")
+val orders = features("Hide Botslab orders",
+    "Remove My Orders from the drawer and classic profile.",
+    "Sidebar", "ORDERS", "my_order")
+val offers = features("Hide Botslab subscription offers",
+    "Hide Secure+ and cloud offers, upgrade shortcuts and renewal prompts across Home, the drawer and devices. Keep recordings and subscription status.",
+    "Promotions", "SHIELD", "BANNERS", "OFFERS", "REMINDERS", "HOMEBASE", "CAMERA", "DOORBELL",
+    "LIVE_OFFER", "DEVICE_OFFERS")
+val services = features("Hide Botslab AI services",
+    "Remove AI store and service promotions from device profiles and the account menu.",
+    "Promotions", "AI_STORE", "common_aiskills_service")
+val warranty = features("Hide Botslab extended warranty",
+    "Remove the extended warranty offer in camera settings.",
+    "Promotions", "camera_device_abroad_insurance")
+val placements = features("Hide Botslab banners and floating ads",
+    "Remove promotional banners and floating ads from Home, profiles, live view, alarm lists, locks and recorders.",
+    "Ads", "HOME_ADS", "LIVE_BANNERS", "FLOATING", "RECORDER", "PROFILE_BANNERS", "ad_fold_banner")
+val reviews = features("Disable Botslab review prompts",
+    "Disable remote rating campaigns for Amazon and the online store.",
+    "Ads", "app_amazon_config")
+val marketing = features("Disable Botslab marketing notifications",
+    "Opt out of promotions and advertising during preference sync and hide both settings rows.",
+    "Privacy", "MARKETING")
 
-val liveOffer = nativeUi("Hide Botslab live Secure+ offers",
-    "Remove the upgrade badge next to the camera tabs without hiding the tabs.", "Promotions", "LIVE_OFFER")
-val deviceOffers = nativeUi("Hide Botslab camera subscription rows",
-    "Remove Secure+ and cloud video activation rows from device settings.", "Promotions", "DEVICE_OFFERS")
-val cameraTabs = nativeUi("Hide Botslab camera tab bar",
-    "Hide the live and recording tab strip while retaining camera pages.", "Camera", "CAMERA_TABS")
-val marketing = nativeUi("Disable Botslab marketing notifications",
-    "Opt out of promotions and advertising during preference sync and hide both settings rows.", "Privacy", "MARKETING")
+val cameraTabs = resourcePatch(
+    name = "Customize Botslab camera tabs",
+    description = "Hide Live, Cloud storage and SD card recording independently in patch settings. Hiding all three collapses the tab bar.",
+    default = true,
+) {
+    compatibleWith(botslab)
+    category("Camera")
+    dependsOn(botslabSettings)
+    execute {
+        val plan = resolutions.getValue(get(SNAPSHOT))
+        for (mask in 1..7) resourceFile(ASSETS + "TABS_" + mask).writeText(plan.getValue("TABS_$mask"))
+    }
+}
 
 val themes = resourcePatch(
     name = "Botslab dark theme",

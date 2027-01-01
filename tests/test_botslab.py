@@ -3,7 +3,7 @@ Run python3 tests/test_botslab.py [Botslab.xapk ...] from the repository root.
 No Android SDK or application binaries are included.
 """
 from io import BytesIO
-from itertools import product
+from itertools import product, permutations
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
@@ -107,14 +107,31 @@ def run_leaf(words, pc, regs, mem):
         dest,src,other = ins&31,(ins>>5)&31,(ins>>16)&31
         def signed(x,bits):
             return ((x+(1<<(bits-1)))&((1<<bits)-1))-(1<<(bits-1))
-        if ins>>26==5: nxt=pc+4*signed(ins,26)
+        if ins>>26 in (5,37):
+            if ins>>26==37: regs[30]=nxt
+            nxt=pc+4*signed(ins,26)
+        elif ins==0xd65f03c0: nxt=regs[30]
+        elif ins==0xd503201f: pass
+        elif ins>>24 in (0x34,0x35,0xb5):
+            if bool(regs[dest])==bool(ins>>24&1): nxt=pc+4*signed(ins>>5,19)
+        elif ins&0xff00001f==0x5400000b:
+            if less: nxt=pc+4*signed(ins>>5,19)
+        elif ins>>23==0xd2800000>>23: regs[dest]=(ins>>5)&65535
+        elif ins==0xaa0303e0: regs[0]=regs[3]
+        elif ins==0x9a8d004d: regs[13]=regs[2] if eq else regs[13]
+        elif ins>>22==0xf9400000>>22:
+            regs[dest]=mem[regs[src]+8*((ins>>10)&4095)]
         elif ins>>24==0x54 and ins&31 in (0,1):
             assert eq is not None
             if eq!=(ins&1): nxt=pc+4*signed(ins>>5,19)
         elif ins>>24 in (0x91,0xd1):
-            regs[dest]=regs[src]+(1 if ins>>24==0x91 else -1)*((ins>>10)&4095)
+            regs[dest]=regs[src]+(1 if ins>>24==0x91 else -1)*((ins>>10)&4095)*(4096 if ins&(1<<22) else 1)
         elif ins>>24==0x8b:regs[dest]=regs[src]+(regs[other]<<((ins>>10)&63))
-        elif ins>>24 in (0xeb,0x6b):eq=regs[src]==regs[other]
+        elif ins>>24 in (0xeb,0x6b):
+            mask=0xffffffff if ins>>24==0x6b else 0xffffffffffffffff
+            eq=(regs[src]&mask)==(regs[other]&mask)
+            less=(regs[src]&mask)<(regs[other]&mask)
+        elif ins>>22==0xb8000000>>22:mem[regs[src]+signed(ins>>12,9)]=regs[dest]&0xffffffff
         elif ins>>22==0xb9000000>>22:mem[regs[src]+4*((ins>>10)&4095)]=regs[dest]
         elif ins>>22 in (0xb8400000>>22,0xf8400000>>22):
             regs[dest]=mem[regs[src]+signed(ins>>12,9)]
@@ -203,6 +220,55 @@ def compact_drawer(folder):
     print("Two-list drawer and packed slivers OK")
 
 
+def recipes(folder, key):
+    return {int(pc,16):int(new,16) for pc,old,new in
+            (line.split() for line in (folder/key).read_text().splitlines())}
+
+
+def camera_filters(folder):
+    # Exercise the exact generated code with tagged lengths, compressed references,
+    # every device capability subset, every order and each initial selection.
+    heap=1<<32
+    types={1:101,2:201,4:301}
+    for mask in range(1,7):
+        words=recipes(folder,"TABS_"+str(mask))
+        for entry,n,requested in product((0x446c5ac,0x4be5348),range(4),types):
+            for order in permutations(types,n):
+                regs={1:9,2:heap+types[requested],3:501,4:77,27:0,28:1}
+                mem={0x23c70:heap+101,0x17d40:heap+201,0x137c8:heap+301,512:n*2,516:701}
+                for i,key in enumerate(order):
+                    mem[heap+716+4*i]=801+key*16
+                    mem[heap+808+key*16]=types[key]
+                assert run_leaf(words,entry,regs,mem)==entry+4
+                kept=[key for key in order if not (key&mask)] or list(order[:1])
+                assert mem[512]==2*len(kept)
+                assert [mem[heap+716+4*i] for i in range(len(kept))]==[801+k*16 for k in kept]
+                selected=requested if requested in kept or not kept else kept[0]
+                assert [regs[i] for i in range(5)]==[501,9,heap+types[selected],501,77]
+    assert not set(recipes(folder,"TABS_7")) & set(words)
+    print("576 camera list and selection cases OK")
+
+
+def theme_checks(folder):
+    for key,bg,card in (("BLACK",0x18250,0x254988),("GRAY",0x20dbc8,0x20e0c0)):
+        words=recipes(folder,key)
+        def check(at,target,gap=4):
+            first,second=words[at],words[at+gap]
+            assert first&0xffc003e0==0x91400360
+            assert second&0xffc003ff==0xf9400000|(first&31)*33
+            assert ((first>>10&4095)<<12)+8*(second>>10&4095)==target
+        for pc in (0x3b41fc0,0x49fb224,0x47de97c,0x3bc85fc,0x3bed130,0x44f1960):
+            check(pc,bg)
+        for pc in (0x3c44f48,0x44d3710,0x44d5260,0x44d6268,0x44e8808,0x445db64,0x445dc4c):
+            check(pc,card)
+        for pc in (0x3c435b0,0x3c44300):
+            check(pc,card,8)
+        for pc in (0x47dfbe8,0x3c4368c,0x3c443dc,0x3c451a0,0x445bbfc,0x445e178,0x4461c24):
+            check(pc,0x18308)
+        assert not set(words)&set(recipes(folder,"TABS_7"))
+    print("Home, drawer, settings, camera and PTZ color loads OK")
+
+
 def check_binaries(paths):
     with TemporaryDirectory() as directory:
         files = []
@@ -222,6 +288,8 @@ def check_binaries(paths):
             "tests/BotslabSettingsTest.java"], check=True)
         subprocess.run(["java", "-Dbotslab.test.dir=" + directory, "-cp", directory,
             "cv.nguoiquanli.nqlpatches.extension.botslab.BotslabSettingsTest", *files], check=True)
+        camera_filters(Path(directory))
+        theme_checks(Path(directory))
         if (Path(directory) / "ROW_LOOP").exists():
             compact_drawer(Path(directory))
 

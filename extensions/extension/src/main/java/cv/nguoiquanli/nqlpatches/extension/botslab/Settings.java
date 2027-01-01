@@ -34,7 +34,7 @@ public final class Settings {
     static int theme() { return theme; }
     private static boolean localize() { return aot && installed.contains("VI") && vi(app); }
     private static boolean custom(Set<String> off,int style) {
-        return localize() || style!=0 || !Choices.restore(installed,off).isEmpty();
+        return localize() || style!=0 || Choices.tabs(installed,off)!=0 || !Choices.restore(installed,off).isEmpty();
     }
     // Flutter paints its own settings screen. The Android night-mode bit can be
     // dark even when the foreground Flutter route explicitly requests dark icons.
@@ -68,9 +68,8 @@ public final class Settings {
                 String[] listing=app.getAssets().list("nql_botslab");
                 if (listing!=null) Collections.addAll(installed,listing);
                 for (String arg:args) if (arg!=null && arg.startsWith(ARG)) aot=true;
-                Set<String> off=new HashSet<>(prefs.getStringSet("off",Collections.emptySet()));
-                off.retainAll(installed);
-                off.removeIf(k -> !available(k));
+                Set<String> off=Choices.load(installed,prefs.getStringSet("off",null),
+                        prefs.getBoolean("individualTabs",false),aot);
                 int saved=prefs.getInt("theme",0);
                 theme=hasThemes() && (saved==1 || saved==2) ? saved : 0;
                 if (custom(off,theme)) {
@@ -103,18 +102,14 @@ public final class Settings {
         return args;
     }
 
-    private static boolean available(String id) {
-        for (Choices c:Choices.ALL) if (id.equals(c.id)) return available(c);
-        return false;
-    }
     static boolean available(Choices c) {
-        return installed.contains(c.id) && (c.kind==Choices.GATE || aot);
+        return c.available(installed) && (c.kind==Choices.GATE || aot);
     }
     static boolean vi(Context c) {
         return "vi".equals(c.getResources().getConfiguration().getLocales().get(0).getLanguage());
     }
     private static String stamp() throws Exception {
-        return "ui3:"+localize()+":"+app.getApplicationInfo().sourceDir+"@"+app.getPackageManager().getPackageInfo(app.getPackageName(),0).lastUpdateTime;
+        return "ui4:"+localize()+":"+app.getApplicationInfo().sourceDir+"@"+app.getPackageManager().getPackageInfo(app.getPackageName(),0).lastUpdateTime;
     }
     private static String read(String path) throws IOException {
         try (InputStream in=app.getAssets().open(path); ByteArrayOutputStream out=new ByteArrayOutputStream()) {
@@ -151,6 +146,8 @@ public final class Settings {
                     if (out.length()==0) copy(new File(path),out);
                 if (out.length()==0) throw new IOException("Missing ARM64 split");
                 for (String feature:Choices.restore(installed,off)) Choices.undo(out,read(ROOT+feature));
+                int mask=Choices.tabs(installed,off);
+                if (mask!=0) Choices.apply(out,read(ROOT+"TABS_"+mask));
                 if (localize()) Choices.apply(out,read(ROOT+"VI"));
                 if (style!=0) Choices.apply(out,read(ROOT+(style==1?"BLACK":"GRAY")));
                 out.getFD().sync();
@@ -164,7 +161,7 @@ public final class Settings {
         File next=image(slot);
         boolean custom=custom(off,style);
         if (custom) build(next,off,style);
-        if (!prefs.edit().putBoolean("slot",slot).putInt("theme",style).putStringSet("off",new HashSet<>(off))
+        if (!prefs.edit().putBoolean("individualTabs",true).putBoolean("slot",slot).putInt("theme",style).putStringSet("off",new HashSet<>(off))
                 .putString("apk",stamp()).putLong("bytes",custom?next.length():0).commit())
             throw new IOException("Cannot save preferences");
         // Unlink only after committing. An existing mapping stays valid until exit.
@@ -184,7 +181,10 @@ public final class Settings {
                         args.put("statusBarIconBrightness","Brightness.light");
                         args.put("statusBarBrightness","Brightness.dark");
                         args.put("systemNavigationBarIconBrightness","Brightness.light");
-                        args.put("systemNavigationBarColor",theme==1?0xff000000:0xff161616);
+                        int background=theme==1?0xff000000:0xff161616;
+                        args.put("statusBarColor",background);
+                        args.put("systemNavigationBarColor",background);
+                        args.put("systemNavigationBarDividerColor",background);
                         return ByteBuffer.wrap(event.toString().getBytes(StandardCharsets.UTF_8));
                     }
                     String icons=args.optString("statusBarIconBrightness");

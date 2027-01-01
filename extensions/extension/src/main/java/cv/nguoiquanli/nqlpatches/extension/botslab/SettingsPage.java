@@ -129,7 +129,7 @@ final class SettingsPage {
         control.setChecked(!pending.contains(c.id));
         control.setContentDescription(text.getText());
         control.setOnCheckedChangeListener((button,on) -> {
-            if (on) pending.remove(c.id); else pending.add(c.id);
+            c.toggle(pending,on);
             update();
         });
         switches.add(control);

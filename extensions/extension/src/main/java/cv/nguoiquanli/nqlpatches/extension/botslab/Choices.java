@@ -17,11 +17,15 @@ final class Choices {
         {"Giao diện", "Appearance"}
     };
     static final List<Choices> ALL=new ArrayList<>();
-    static final int UI=0, CONFIG=1, GATE=2;
+    static final int UI=0, CONFIG=1, GATE=2, TAB=3;
     final String id, vi, en;
+    final List<String> keys;
     final int group, kind;
-    private Choices(int group, int kind, String id, String vi, String en) {
+    private Choices(int group, int kind, String id, String vi, String en, String... linked) {
         this.group=group; this.kind=kind; this.id=id; this.vi=vi; this.en=en;
+        keys=new ArrayList<>();
+        keys.add(id);
+        Collections.addAll(keys,linked);
         ALL.add(this);
     }
     static {
@@ -31,47 +35,61 @@ final class Choices {
         new Choices(0,UI,"SECURE_TAB","Ẩn thẻ Secure+","Hide Secure+ tab");
         new Choices(0,UI,"INTELLIGENCE","Ẩn Cloud Intelligence","Hide Cloud Intelligence");
         new Choices(0,CONFIG,"hasAilab","Ẩn AI Lab","Hide AI Lab");
-        new Choices(1,UI,"SHIELD","Ẩn biểu tượng BotslabSecure+","Hide BotslabSecure+ icon");
         new Choices(1,UI,"INBOX","Ẩn Trung tâm tin nhắn","Hide Message Center");
         new Choices(1,CONFIG,"home_feedback_button","Ẩn Phản hồi","Hide Feedback");
         new Choices(1,CONFIG,"home_multi_screen_preview","Ẩn chế độ xem nhiều camera","Hide multi-camera preview");
         new Choices(1,CONFIG,"home_small_view","Ẩn chế độ xem thu gọn","Hide compact view");
         new Choices(1,CONFIG,"home_add_scene","Ẩn Thêm ngữ cảnh","Hide Add scene");
-        new Choices(2,UI,"BANNERS","Ẩn banner nâng cấp Secure+","Hide Secure+ upgrade banners");
-        new Choices(2,UI,"ORDERS","Ẩn Đơn hàng của tôi","Hide My orders");
-        new Choices(2,UI,"OFFERS","Ẩn Ưu đãi","Hide Offers");
-        new Choices(2,CONFIG,"my_order","Ẩn đơn hàng ở hồ sơ cũ","Hide orders in classic profile");
-        new Choices(3,UI,"REMINDERS","Ẩn lời mời mua và gia hạn gói","Hide purchase and renewal reminders");
-        new Choices(3,UI,"HOMEBASE","Ẩn đề xuất sao lưu HomeBase","Hide HomeBase backup offers");
-        new Choices(3,UI,"CAMERA","Ẩn đề xuất lưu trữ của camera","Hide camera cloud offers");
-        new Choices(3,UI,"DOORBELL","Ẩn đề xuất lưu trữ của chuông cửa","Hide doorbell cloud offers");
-        new Choices(3,UI,"PROFILE_BANNERS","Ẩn banner trong hồ sơ cũ","Hide classic profile banners");
+        new Choices(2,UI,"ORDERS","Ẩn Đơn hàng của tôi","Hide My orders","my_order");
+        new Choices(3,UI,"OFFERS","Ẩn ưu đãi đăng ký và nhắc gia hạn","Hide subscription offers and renewal prompts",
+                "SHIELD","BANNERS","REMINDERS","HOMEBASE","CAMERA","DOORBELL","LIVE_OFFER","DEVICE_OFFERS");
         new Choices(3,CONFIG,"camera_device_abroad_insurance","Ẩn bảo hành mở rộng","Hide extended warranty");
-        new Choices(3,CONFIG,"common_aiskills_service","Ẩn dịch vụ AI","Hide AI services");
-        new Choices(3,CONFIG,"AI_STORE","Ẩn cửa hàng AI của thiết bị","Hide device AI store");
-        new Choices(4,UI,"HOME_ADS","Ẩn banner trang chủ","Hide Home banners");
-        new Choices(4,UI,"LIVE_BANNERS","Ẩn quảng cáo khi xem trực tiếp","Hide live view banners");
-        new Choices(4,UI,"FLOATING","Ẩn quảng cáo nổi","Hide floating ads");
-        new Choices(4,UI,"RECORDER","Ẩn quảng cáo trên đầu ghi","Hide recorder ads");
-        new Choices(4,CONFIG,"ad_fold_banner","Ẩn quảng cáo trong hồ sơ","Hide profile ads");
+        new Choices(3,CONFIG,"AI_STORE","Ẩn cửa hàng và dịch vụ AI","Hide AI store and services","common_aiskills_service");
+        new Choices(4,UI,"HOME_ADS","Ẩn biểu ngữ và quảng cáo nổi","Hide banners and floating ads",
+                "LIVE_BANNERS","FLOATING","RECORDER","PROFILE_BANNERS","ad_fold_banner");
         new Choices(4,CONFIG,"app_amazon_config","Tắt lời mời đánh giá","Disable review requests");
-        new Choices(4,GATE,"INLINE","Ẩn quảng cáo trong nội dung","Hide inline ads");
-        new Choices(4,GATE,"INTERSTITIAL","Ẩn quảng cáo xen kẽ","Hide interstitial ads");
-        new Choices(4,UI,"MARKETING","Tắt nhận ưu đãi và quảng cáo","Opt out of offers and ads");
-        new Choices(6,UI,"CAMERA_TABS","Ẩn thanh thẻ xem trực tiếp và bản ghi","Hide live and recording tab bar");
-        new Choices(6,UI,"LIVE_OFFER","Ẩn ưu đãi Secure+ khi xem trực tiếp","Hide live view Secure+ offers");
-        new Choices(6,UI,"DEVICE_OFFERS","Ẩn Secure+ và kích hoạt video đám mây","Hide Secure+ and cloud video activation");
+        new Choices(4,GATE,"INLINE","Ẩn quảng cáo trong nội dung và xen kẽ","Hide inline and interstitial ads","INTERSTITIAL");
+        new Choices(5,UI,"MARKETING","Tắt nhận ưu đãi và quảng cáo","Opt out of offers and ads");
         new Choices(5,GATE,"REPORTS","Tắt báo cáo sử dụng Qihoo","Disable Qihoo usage reporting");
+        new Choices(6,TAB,"TAB_LIVE","Ẩn thẻ Trực tiếp","Hide Live tab");
+        new Choices(6,TAB,"TAB_CLOUD","Ẩn thẻ Lưu trữ đám mây","Hide Cloud storage tab");
+        new Choices(6,TAB,"TAB_SD","Ẩn thẻ Ghi lên thẻ","Hide SD card recording tab");
+    }
+
+    boolean available(Set<String> installed) {
+        return kind==TAB ? installed.contains("TABS_7") : !Collections.disjoint(keys,installed);
+    }
+
+    void toggle(Set<String> off,boolean on) {
+        if (on) off.removeAll(keys); else off.addAll(keys);
+    }
+
+    // A fresh install keeps all pages visible. When upgrading, preserve the old
+    // strip setting and respect explicit opt-outs within a newly grouped control.
+    static Set<String> load(Set<String> installed,Set<String> saved,boolean individual,boolean aot) {
+        Set<String> off=new HashSet<>();
+        for (Choices c:ALL) if ((aot || c.kind==GATE) && c.available(installed)) {
+            boolean disabled=c.kind==TAB && !individual
+                    ? saved==null || saved.contains("CAMERA_TABS")
+                    : saved!=null && !Collections.disjoint(c.keys,saved);
+            if (disabled) c.toggle(off,false);
+        }
+        return off;
+    }
+
+    static int tabs(Set<String> installed,Set<String> off) {
+        if (!installed.contains("TABS_7")) return 0;
+        return (off.contains("TAB_LIVE")?0:1) | (off.contains("TAB_CLOUD")?0:2) | (off.contains("TAB_SD")?0:4);
     }
 
     static List<String> restore(Set<String> installed, Set<String> disabled) {
         boolean nav=false, drawer=false, activeNav=false, activeDrawer=false;
         List<String> result=new ArrayList<>();
-        for (Choices c:ALL) if (c.kind!=GATE && installed.contains(c.id)) {
-            boolean off=disabled.contains(c.id);
-            if (off) result.add(c.id);
+        for (Choices c:ALL) if (c.kind!=GATE && c.kind!=TAB) for (String key:c.keys) if (installed.contains(key)) {
+            boolean off=disabled.contains(key);
+            if (off) result.add(key);
             if (c.kind==UI && c.group==0) { nav=true; activeNav|=!off; }
-            if (c.id.equals("ORDERS") || c.id.equals("OFFERS")) {
+            if (key.equals("ORDERS") || key.equals("OFFERS")) {
                 drawer=true; activeDrawer|=!off;
             }
         }

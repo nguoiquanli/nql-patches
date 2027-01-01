@@ -248,6 +248,93 @@
       ]
     },
     {
+      "name": "Customize Botslab Home shortcuts",
+      "description": "Manage Message Center, feedback, multi-camera preview, compact view and Add scene individually in patch settings.",
+      "default": true,
+      "category": "Toolbar",
+      "compatiblePackages": [
+        {
+          "packageName": "com.visualworld.cloudsmart",
+          "name": "Botslab",
+          "description": null,
+          "apkFileType": "XAPK",
+          "appIconColor": "#247AFF",
+          "signatures": [
+            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "3.0.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Customize Botslab camera tabs",
+      "description": "Hide Live, Cloud storage and SD card recording independently in patch settings. Hiding all three collapses the tab bar.",
+      "default": true,
+      "category": "Camera",
+      "compatiblePackages": [
+        {
+          "packageName": "com.visualworld.cloudsmart",
+          "name": "Botslab",
+          "description": null,
+          "apkFileType": "XAPK",
+          "appIconColor": "#247AFF",
+          "signatures": [
+            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "3.0.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Customize Botslab navigation",
+      "description": "Choose which Store, Support, Activity, Secure+, Cloud Intelligence and AI Lab tabs to hide in patch settings.",
+      "default": true,
+      "category": "Navigation",
+      "compatiblePackages": [
+        {
+          "packageName": "com.visualworld.cloudsmart",
+          "name": "Botslab",
+          "description": null,
+          "apkFileType": "XAPK",
+          "appIconColor": "#247AFF",
+          "signatures": [
+            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "3.0.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Dark device panels",
       "description": "Darkens device control panels that have no dark mode of their own while the phone is in dark mode, using Android's automatic dark theme. It stays off until its switch in Settings is turned on.",
       "default": true,
@@ -805,37 +892,8 @@
       "options": []
     },
     {
-      "name": "Hide Botslab AI Lab tab",
-      "description": "Disable the AI Lab entry and its default tab in the brand configuration.",
-      "default": true,
-      "category": "Navigation",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
       "name": "Hide Botslab AI services",
-      "description": "Remove the AI skills service entry from the profile page.",
+      "description": "Remove AI store and service promotions from device profiles and the account menu.",
       "default": true,
       "category": "Promotions",
       "compatiblePackages": [
@@ -863,503 +921,10 @@
       "options": []
     },
     {
-      "name": "Hide Botslab Home banners",
-      "description": "Skip both Home ad carousels and promotional cards under device groups.",
+      "name": "Hide Botslab banners and floating ads",
+      "description": "Remove promotional banners and floating ads from Home, profiles, live view, alarm lists, locks and recorders.",
       "default": true,
       "category": "Ads",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab HomeBase cloud offers",
-      "description": "Remove the Secure+ backup promotion from HomeBase storage.",
-      "default": true,
-      "category": "Promotions",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab Message Center shortcut",
-      "description": "Remove the envelope from the Home toolbar without changing push notifications.",
-      "default": true,
-      "category": "Toolbar",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab Secure+ shortcut",
-      "description": "Remove the promotional shield and its spacing from the Home toolbar.",
-      "default": true,
-      "category": "Toolbar",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab Secure+ tab",
-      "description": "Remove the Secure+ tab from bottom navigation.",
-      "default": true,
-      "category": "Navigation",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab Support button",
-      "description": "Remove Support from bottom navigation. Keep Help and Feedback in the drawer.",
-      "default": true,
-      "category": "Navigation",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab activity tab",
-      "description": "Remove the activity tab from bottom navigation. This hides access to the event feed.",
-      "default": true,
-      "category": "Navigation",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab add scene shortcut",
-      "description": "Remove the scene shortcut from the Home add menu.",
-      "default": true,
-      "category": "Toolbar",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab camera cloud offers",
-      "description": "Hide recording list banners and the Get Secure+ shortcut where available. Keep My Secure+ and recordings.",
-      "default": true,
-      "category": "Promotions",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab camera subscription rows",
-      "description": "Remove Secure+ and cloud video activation rows from device settings.",
-      "default": true,
-      "category": "Promotions",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab camera tab bar",
-      "description": "Hide the live and recording tab strip while retaining camera pages.",
-      "default": true,
-      "category": "Camera",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab cloud intelligence tab",
-      "description": "Remove the alternate Cloud Intelligence tab from bottom navigation.",
-      "default": true,
-      "category": "Navigation",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab compact view",
-      "description": "Disable the small device view on Home.",
-      "default": true,
-      "category": "Toolbar",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab device AI store",
-      "description": "Disable AI shop entries in local device capability profiles.",
-      "default": true,
-      "category": "Promotions",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab doorbell cloud offers",
-      "description": "Remove the advertising header from doorbell recordings while keeping the recording list.",
-      "default": true,
-      "category": "Promotions",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab drawer offers",
-      "description": "Omit Offers before building drawer rows. Collapse cards with no remaining rows.",
-      "default": true,
-      "category": "Sidebar",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab drawer orders",
-      "description": "Omit My Orders before building drawer rows. Keep unrelated entries in the same card.",
-      "default": true,
-      "category": "Sidebar",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab drawer upgrade",
-      "description": "Remove the Secure+ upgrade and cloud recording banners and their separators.",
-      "default": true,
-      "category": "Sidebar",
       "compatiblePackages": [
         {
           "packageName": "com.visualworld.cloudsmart",
@@ -1414,213 +979,10 @@
       "options": []
     },
     {
-      "name": "Hide Botslab feedback shortcut",
-      "description": "Hide the feedback shortcut at the top of Home.",
-      "default": true,
-      "category": "Toolbar",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab floating ads",
-      "description": "Remove floating promotions on camera and door lock screens.",
+      "name": "Hide Botslab inline and interstitial ads",
+      "description": "Suppress Qihoo feed and interstitial ads while keeping rewarded video.",
       "default": true,
       "category": "Ads",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab inline ads",
-      "description": "Suppress Qihoo native ad placements inside content.",
-      "default": true,
-      "category": "Ads",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab interstitial ads",
-      "description": "Suppress Qihoo interstitial ads without changing rewarded video.",
-      "default": true,
-      "category": "Ads",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab live Secure+ offers",
-      "description": "Remove the upgrade badge next to the camera tabs without hiding the tabs.",
-      "default": true,
-      "category": "Promotions",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab live view banners",
-      "description": "Remove native and web advertising banners from camera live view and alarm lists.",
-      "default": true,
-      "category": "Ads",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab membership reminders",
-      "description": "Suppress purchase prompts and 1, 3 and 7 day renewal reminders without changing subscription status.",
-      "default": true,
-      "category": "Promotions",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab multi-view shortcut",
-      "description": "Disable multi-camera preview on Home.",
-      "default": true,
-      "category": "Toolbar",
       "compatiblePackages": [
         {
           "packageName": "com.visualworld.cloudsmart",
@@ -1647,7 +1009,7 @@
     },
     {
       "name": "Hide Botslab orders",
-      "description": "Remove My Orders from the classic profile.",
+      "description": "Remove My Orders from the drawer and classic profile.",
       "default": true,
       "category": "Sidebar",
       "compatiblePackages": [
@@ -1675,97 +1037,10 @@
       "options": []
     },
     {
-      "name": "Hide Botslab profile ads",
-      "description": "Hide the folded banner and advertising link on the profile page.",
-      "default": true,
-      "category": "Ads",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab profile banners",
-      "description": "Remove image ads, guide banners and promotional links from the classic profile layout.",
+      "name": "Hide Botslab subscription offers",
+      "description": "Hide Secure+ and cloud offers, upgrade shortcuts and renewal prompts across Home, the drawer and devices. Keep recordings and subscription status.",
       "default": true,
       "category": "Promotions",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab recorder ads",
-      "description": "Omit the floating ad layer on recorder screens while keeping playback controls.",
-      "default": true,
-      "category": "Ads",
-      "compatiblePackages": [
-        {
-          "packageName": "com.visualworld.cloudsmart",
-          "name": "Botslab",
-          "description": null,
-          "apkFileType": "XAPK",
-          "appIconColor": "#247AFF",
-          "signatures": [
-            "5b00565aef2c2eda7698488bb8f81db8fc7a8f9e85b604bbe9464f9574a64019"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "3.0.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide Botslab store tab",
-      "description": "Remove the Store tab, including the overseas and web store variants.",
-      "default": true,
-      "category": "Navigation",
       "compatiblePackages": [
         {
           "packageName": "com.visualworld.cloudsmart",
