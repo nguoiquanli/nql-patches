@@ -44,7 +44,7 @@ public final class Botslab300 {
                 "44d72c0 37200160 1400000b\n");
 
         // Remove the divided camera and doorbell subscription rows, dedicated
-        // service headings and activation item builders. Skip the inline
+        // service headings, activation rows and revamp header chips. Skip the inline
         // deviceCloudRecord builder without disabling playback or its settings.
         plan.put("DEVICE_OFFERS",
                 "4413a2c a9bf79fd f9633760\n" +
@@ -56,6 +56,8 @@ public final class Botslab300 {
                 "4423688 aa0f03fd d65f03c0\n" +
                 "44236e4 a9bf79fd f9633760\n" +
                 "44236e8 aa0f03fd d65f03c0\n" +
+                "442c540 372001e2 1400000f\n" +
+                "4436574 37200401 14000020\n" +
                 "44877a0 a9bf79fd f9633760\n" +
                 "44877a4 aa0f03fd d65f03c0\n" +
                 "4491100 a9bf79fd f9633760\n" +

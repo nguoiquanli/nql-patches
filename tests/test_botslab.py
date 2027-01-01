@@ -97,7 +97,64 @@ def drawer(table, enabled, entry, name, pool, compact=False):
     raise AssertionError("Drawer predicate did not terminate")
 
 
+# Model only the non-allocating AArch64 instructions in the two local helpers.
+def run_leaf(words, pc, regs, mem):
+    eq = None
+    for _ in range(2000):
+        if pc not in words: return pc
+        ins = words[pc]
+        nxt = pc+4
+        dest,src,other = ins&31,(ins>>5)&31,(ins>>16)&31
+        def signed(x,bits):
+            return ((x+(1<<(bits-1)))&((1<<bits)-1))-(1<<(bits-1))
+        if ins>>26==5: nxt=pc+4*signed(ins,26)
+        elif ins>>24==0x54 and ins&31 in (0,1):
+            assert eq is not None
+            if eq!=(ins&1): nxt=pc+4*signed(ins>>5,19)
+        elif ins>>24 in (0x91,0xd1):
+            regs[dest]=regs[src]+(1 if ins>>24==0x91 else -1)*((ins>>10)&4095)
+        elif ins>>24==0x8b:regs[dest]=regs[src]+(regs[other]<<((ins>>10)&63))
+        elif ins>>24 in (0xeb,0x6b):eq=regs[src]==regs[other]
+        elif ins>>22==0xb9000000>>22:mem[regs[src]+4*((ins>>10)&4095)]=regs[dest]
+        elif ins>>22 in (0xb8400000>>22,0xf8400000>>22):
+            regs[dest]=mem[regs[src]+signed(ins>>12,9)]
+        elif ins>>22==0xf8000000>>22:mem[regs[src]+signed(ins>>12,9)]=regs[dest]
+        else:raise AssertionError(hex(ins))
+        pc=nxt
+    raise AssertionError("helper never returned")
+
+def test_300_helpers():
+    profile = Path("patches/src/main/java/cv/nguoiquanli/nqlpatches/patches/botslab/Botslab300.java").read_text()
+
+    def words(key):
+        lines = profile.split('plan.put("' + key + '",')[1].split(');')[0]
+        return {int(x,16): int(y,16) for x,y in re.findall(r'"([0-9a-f]+) [0-9a-f]+ ([0-9a-f]+)',lines)}
+
+    menu=words('SETTINGS')
+    for base in (0x3bc8598,0x3bee61c):
+        for n in range(128):
+            arr={0x1010+4*i:i for i in range(n)}
+            reg={1:0x1001,2:n}
+            assert run_leaf(menu,base,reg,arr)==base+8
+            arr[reg[25]]=999
+            assert [arr[0x1010+4*i]for i in range(n+1)]==[999]+list(range(n))
+    print('Both menu builders preserve 0–127 original rows in order')
+    ads=words('MARKETING')
+    # Synthetic null/true/false pointers have the same relative offsets as Dart's x22.
+    for marker,local,remote in product([1,33,49],repeat=3):
+        m={-16:marker};r={0:remote,2:local,22:1,29:0}
+        assert run_leaf(ads,0x36e6974,r,m)==0x36e6978
+        assert r[2]==(49 if marker==1 else local)
+        pc=run_leaf(ads,0x36e69b8,r,m)
+        if marker!=1:
+            assert pc==0x36e69bc and m[-48]==remote and r[0]==remote
+        else:
+            assert pc==0x36e69d0 and r[5]==49 and (m[-48]==1)==(remote!=49)
+    print('27 cached/remote preference cases OK, other callbacks preserved')
+
+
 def tests():
+    test_300_helpers()
     assert set(profiles) == {"232", "300"}
     assert profiles["232"].keys() == profiles["300"].keys()
     for version, table in profiles.items():
