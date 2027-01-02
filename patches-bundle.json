@@ -1,8 +1,8 @@
 {
-  "created_at": "2027-01-01T19:18:15",
-  "description": "## Botslab 3.0.0\n\n- Fixed bright backgrounds and low-contrast text and icons in Pure black and Dark gray across Home, the drawer, settings and camera controls.\n- Added separate switches for Live, Cloud storage and SD card recording. Hide all three to collapse the tab bar.\n- Reduced the patch list from 42 to 17. One switch now hides subscription offers and renewal prompts.",
-  "download_url": "https://github.com/nguoiquanli/nql-patches/releases/download/v5.4.0/patches-5.4.0.mpp",
+  "created_at": "2027-01-02T03:30:36",
+  "description": "## Botslab 3.0.0\n\n- Improved dark mode contrast in camera controls, multi-camera preview and settings. Added dark backgrounds to Feedback and supported web pages.\n- Split patch settings into category pages with one Save button on the main page.\n- Grouped camera, navigation, toolbar and sidebar patches under Interface.\n- Added separate switches to hide My Orders, Terms & Agreements and About Botslab.",
+  "download_url": "https://github.com/nguoiquanli/nql-patches/releases/download/v5.4.1/patches-5.4.1.mpp",
   "signature_download_url": "",
   "public_key": "1nxcpGWYS4WCsaHCcKTuMRZgHMDb7nFHyYU2GF5vEC8=",
-  "version": "5.4.0"
+  "version": "5.4.1"
 }
