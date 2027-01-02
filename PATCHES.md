@@ -12,11 +12,12 @@
 
 | Patch | Details |
 |---|---|
-| **Botslab dark theme** | Choose the original appearance, pure black or dark gray in patch settings. |
-| **Botslab patch settings** | Manage installed features at the top of Settings. Save to restart Botslab. |
+| **Botslab dark theme** | Choose Pure black or Dark gray for Botslab, feedback and supported web pages, or keep the original theme. |
+| **Botslab patch settings** | Open a category to change its options, then save from the main patch settings page. |
 | **Customize Botslab Home shortcuts** | Manage Message Center, feedback, multi-camera preview, compact view and Add scene individually in patch settings. |
 | **Customize Botslab camera tabs** | Hide Live, Cloud storage and SD card recording independently in patch settings. Hiding all three collapses the tab bar. |
 | **Customize Botslab navigation** | Choose which Store, Support, Activity, Secure+, Cloud Intelligence and AI Lab tabs to hide in patch settings. |
+| **Customize Botslab sidebar** | Hide My Orders, Terms &amp; Agreements and About Botslab independently in patch settings. |
 | **Disable Botslab Facebook app events** | Disable automatic Facebook SDK event logging. |
 | **Disable Botslab Firebase Analytics** | Deactivate Firebase Analytics without disabling push notifications. |
 | **Disable Botslab marketing notifications** | Opt out of promotions and advertising during preference sync and hide both settings rows. |
@@ -27,7 +28,6 @@
 | **Hide Botslab banners and floating ads** | Remove promotional banners and floating ads from Home, profiles, live view, alarm lists, locks and recorders. |
 | **Hide Botslab extended warranty** | Remove the extended warranty offer in camera settings. |
 | **Hide Botslab inline and interstitial ads** | Suppress Qihoo feed and interstitial ads while keeping rewarded video. |
-| **Hide Botslab orders** | Remove My Orders from the drawer and classic profile. |
 | **Hide Botslab subscription offers** | Hide Secure+ and cloud offers, upgrade shortcuts and renewal prompts across Home, the drawer and devices. Keep recordings and subscription status. |
 
 ---

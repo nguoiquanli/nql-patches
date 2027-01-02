@@ -153,11 +153,19 @@ public final class BotslabResolver {
         return 0;
     }
 
-    private static String resolve(ByteBuffer b, List<Window> windows, String name, String plan) {
-        boolean slot=name.equals("ORDERS") || name.equals("OFFERS");
+    private static String resolve(ByteBuffer b, List<Window> windows, String name, String plan, boolean fourKeys) {
+        boolean slot=name.equals("ORDERS") || name.equals("OFFERS") || name.equals("TERMS") || name.equals("ABOUT");
         String key=slot ? "ROW_LOOP" : name;
         int root=address(windows,"ROW_LOOP"), icons=address(windows,"ICONS");
-        if (key.equals("ROW_LOOP") && (root<=0 || icons<=0)) return null;
+        if (key.equals("ROW_LOOP")) {
+            if (root<=0 || icons<=0) return null;
+            // The old two-key drawer has the same normalized loop. Identify the
+            // expanded layout by its Terms and About loads in the row builder.
+            boolean extended=icons>=0x538 && b.getInt(icons-0x538)==0x91428f70
+                    && b.getInt(icons-0x534)==0xf943be10 && b.getInt(icons-0x514)==0x91428f70
+                    && b.getInt(icons-0x510)==0xf9418a10;
+            if (extended!=fourKeys) return null;
+        }
         int empty=address(windows,"SINGLE_TAB");
         StringBuilder out=new StringBuilder();
         for (String line:plan.trim().split("\n")) {
@@ -180,8 +188,10 @@ public final class BotslabResolver {
             // Read both current key loads from _DrawerIcon, never transplant pool indices.
             if (key.equals("ROW_LOOP")) {
                 int delta=pc-root;
-                if (delta==0x2b4 || delta==0x2b8) op=b.getInt(icons+delta-0x2b4);
-                if (delta==0x54c || delta==0x550) op=b.getInt(icons+44+delta-0x54c);
+                int orders=fourKeys?0x54c:0x2b4;
+                int offers=fourKeys?0x2c0:0x54c;
+                if (delta==orders || delta==orders+4) op=b.getInt(icons+delta-orders);
+                if (delta==offers || delta==offers+4) op=b.getInt(icons+44+delta-offers);
             }
             row(out,pc,slot ? old : original,op);
         }
@@ -268,7 +278,7 @@ public final class BotslabResolver {
                 List<Window> windows=sets.get(i);
                 Map<String,String> profile=profiles.get(i);
                 for (String key:profile.keySet()) {
-                    String edits=resolve(b,windows,key,profile.get(key));
+                    String edits=resolve(b,windows,key,profile.get(key),profile.containsKey("TERMS"));
                     if (edits==null) continue;
                     String previous=found.put(key,edits);
                     if (previous!=null && !previous.equals(edits)) {

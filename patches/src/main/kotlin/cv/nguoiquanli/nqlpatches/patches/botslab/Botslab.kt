@@ -151,7 +151,7 @@ private fun applyFeature(feature: String) {
     val file = resourceFile(SNAPSHOT)
     val plan = resolutions.getValue(file)
     val recipe = plan[feature]
-    if (recipe == null || (feature in setOf("ORDERS", "OFFERS") && "ROW_LOOP" !in plan)) {
+    if (recipe == null || (feature in setOf("ORDERS", "OFFERS", "TERMS", "ABOUT") && "ROW_LOOP" !in plan)) {
         println("Botslab $feature skipped: no unique compatible builder")
         return
     }
@@ -188,7 +188,7 @@ private val restartComponent = resourcePatch {
 
 val botslabSettings = bytecodePatch(
     name = "Botslab patch settings",
-    description = "Manage installed features at the top of Settings. Save to restart Botslab.",
+    description = "Open a category to change its options, then save from the main patch settings page.",
     default = true,
 ) {
     compatibleWith(botslab)
@@ -228,21 +228,21 @@ private fun features(title: String, details: String, group: String, vararg keys:
         compatibleWith(botslab)
         dependsOn(discoverUi)
         category(group)
-        if (group == "Navigation") dependsOn(singleTab)
-        if (group == "Navigation" || group == "Toolbar") dependsOn(botslabSettings)
+        if ("STORE" in keys) dependsOn(singleTab)
+        if (group == "Interface") dependsOn(botslabSettings)
         if ("ORDERS" in keys || "OFFERS" in keys) dependsOn(drawerRows)
         execute { keys.forEach { applyFeature(it) } }
     }
 
 val navigation = features("Customize Botslab navigation",
     "Choose which Store, Support, Activity, Secure+, Cloud Intelligence and AI Lab tabs to hide in patch settings.",
-    "Navigation", "STORE", "SUPPORT", "ACTIVITY", "SECURE_TAB", "INTELLIGENCE", "hasAilab")
+    "Interface", "STORE", "SUPPORT", "ACTIVITY", "SECURE_TAB", "INTELLIGENCE", "hasAilab")
 val toolbar = features("Customize Botslab Home shortcuts",
     "Manage Message Center, feedback, multi-camera preview, compact view and Add scene individually in patch settings.",
-    "Toolbar", "INBOX", "home_feedback_button", "home_multi_screen_preview", "home_small_view", "home_add_scene")
-val orders = features("Hide Botslab orders",
-    "Remove My Orders from the drawer and classic profile.",
-    "Sidebar", "ORDERS", "my_order")
+    "Interface", "INBOX", "home_feedback_button", "home_multi_screen_preview", "home_small_view", "home_add_scene")
+val sidebar = features("Customize Botslab sidebar",
+    "Hide My Orders, Terms & Agreements and About Botslab independently in patch settings.",
+    "Interface", "ORDERS", "my_order", "TERMS", "ABOUT")
 val offers = features("Hide Botslab subscription offers",
     "Hide Secure+ and cloud offers, upgrade shortcuts and renewal prompts across Home, the drawer and devices. Keep recordings and subscription status.",
     "Promotions", "SHIELD", "BANNERS", "OFFERS", "REMINDERS", "HOMEBASE", "CAMERA", "DOORBELL",
@@ -269,7 +269,7 @@ val cameraTabs = resourcePatch(
     default = true,
 ) {
     compatibleWith(botslab)
-    category("Camera")
+    category("Interface")
     dependsOn(botslabSettings)
     execute {
         val plan = resolutions.getValue(get(SNAPSHOT))
@@ -277,15 +277,44 @@ val cameraTabs = resourcePatch(
     }
 }
 
+// Keep the app's clients and callbacks. Only decorate supported document views
+// once the main frame has loaded. Account, wallet and ad clients stay untouched.
+private val webPages = bytecodePatch {
+    dependsOn(runtime)
+    execute {
+        val clients = mutableSetOf<String>()
+        val prefixes = listOf(
+            "Lio/flutter/plugins/webviewflutter/",
+            "Lcom/pichillilorenzo/flutter_inappwebview_android/webview/in_app_webview/InAppWebViewClient",
+            "Lcom/qihoo/main/activity/SHStaticIndexWebViewActivity",
+            "Lcom/qihoo/main/activity/SHWebViewActivity",
+            "Lcom/q360/fastconnect/ui/fragment/H5InfoFragment",
+            "Lcom/q360/fastconnect/ui/fragment/FCSoundGuideFragment",
+        )
+        classDefForEach { owner ->
+            if (prefixes.any { owner.type.startsWith(it) } && owner.methods.any { it.name == "onPageFinished" })
+                clients += owner.type
+        }
+        for (owner in clients) mutableClassDefBy(owner).methods.filter {
+            it.name == "onPageFinished" && it.returnType == "V" && it.implementation != null &&
+                it.accessFlags and 8 == 0 && it.parameterTypes.map { t -> t.toString() } ==
+                    listOf("Landroid/webkit/WebView;", "Ljava/lang/String;")
+        }.forEach {
+            it.addInstructions(0, "invoke-static/range {p1 .. p1}, $EXT->web(Landroid/webkit/WebView;)V")
+        }
+    }
+}
+
 val themes = resourcePatch(
     name = "Botslab dark theme",
-    description = "Choose the original appearance, pure black or dark gray in patch settings.",
+    description = "Choose Pure black or Dark gray for Botslab, feedback and supported web pages, or keep the original theme.",
     default = true,
 ) {
     compatibleWith(botslab)
     category("Interface")
-    dependsOn(botslabSettings)
+    dependsOn(botslabSettings, webPages)
     execute {
+        resourceFile(ASSETS + "WEB").writeText(webStyle)
         val plan = resolutions.getValue(get(SNAPSHOT))
         for (key in listOf("BLACK", "GRAY")) resourceFile(ASSETS + key).writeText(plan.getValue(key))
     }

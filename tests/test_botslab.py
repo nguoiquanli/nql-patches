@@ -38,14 +38,16 @@ def drawer(table, enabled, entry, name, pool, compact=False):
     memory = {128: 301, 185: 7}
     if compact:
         registers[3], registers[2], memory[169] = 101, 7, 101
-    for addr, data in [(model_id, key), (401, b"my_order"), (501, b"activity_service")]:
+    for addr, data in [(model_id, key), (401, b"my_order"), (501, b"activity_service"),
+                       (601, b"terms_agreements"), (701, b"about_app")]:
         memory[addr + 7] = len(data) * 2
-        for i in range(0, len(data), 8):
+        for i in range(len(data)):
             memory[addr + 15 + i] = int.from_bytes(data[i:i + 8], "little")
     memory[pool[0]], memory[pool[1]] = 401, 501
+    memory[0xa3778],memory[0xa3310]=601,701
     pc = entry
     equal = None
-    for _ in range(32):
+    for _ in range(48):
         op = code[pc]
         base, dest = (op >> 5) & 31, op & 31
         imm = (op >> 10) & 4095
@@ -58,7 +60,7 @@ def drawer(table, enabled, entry, name, pool, compact=False):
             assert dest in (0, 1) and equal is not None
             if equal == (dest == 0):
                 target = pc + 4 * signed(op >> 5, 19)
-        elif op == 0xd65f03c0:
+        elif op in (0xd65f03c0,0xd61f03c0):
             if compact:
                 assert registers[30] in (entry + 4, entry - 64)
                 skip = registers[30] == entry - 64
@@ -75,6 +77,8 @@ def drawer(table, enabled, entry, name, pool, compact=False):
             memory[registers[29] - 16] = registers[3]
         elif op == 0xd10113de:
             registers[30] -= imm
+        elif op in (0x8b420421,0x8b420610):
+            registers[dest]=registers[base]+(registers[2]>>1)
         elif op == 0xeb05009f:
             equal = registers[4] == registers[5]
         elif op == 0xf81e03a0:
@@ -173,14 +177,14 @@ def test_300_helpers():
 def tests():
     test_300_helpers()
     assert set(profiles) == {"232", "300"}
-    assert profiles["232"].keys() == profiles["300"].keys()
+    assert set(profiles["232"]) | {"TERMS","ABOUT"} == set(profiles["300"])
     for version, table in profiles.items():
         sites = {}
         for key, edits in table.items():
             for at, before, after in edits:
                 assert at % 4 == 0 and before != after
                 if at in sites:
-                    assert key in ("ORDERS", "OFFERS") and sites[at] == before == 0xd503201f
+                    assert key in ("ORDERS", "OFFERS", "TERMS", "ABOUT") and sites[at] == before == 0xd503201f
                 sites[at] = after
         # Both list lengths are tagged Smis. Every retained sliver gets its own slot.
         moves = [op for _, _, op in table["BANNERS"]]
@@ -189,14 +193,15 @@ def tests():
         entries = [pc for pc, _, op in table["ROW_LOOP"] if op >> 26 == 37]
         assert len(entries) == 3
         pool = {"232": (0x1eb50, 0x23e5b0), "300": (0x1ed98, 0x2478e0)}[version]
-        for orders, offers in product([False, True], repeat=2):
-            flags = (["ORDERS"] if orders else []) + (["OFFERS"] if offers else [])
+        labels={"my_order":"ORDERS","activity_service":"OFFERS","terms_agreements":"TERMS","about_app":"ABOUT"}
+        keys=[k for k in labels.values() if k in table]
+        for values in product([False, True], repeat=len(keys)):
+            flags=[k for k,v in zip(keys,values) if v]
             for entry in entries:
-                for key in ("my_order", "activity_service", "device_share", "about_app", "other_settings",
-                            "my_order_more", "my_order_extra__", "activity_foobarX", "12345678_service",
-                            "help_feedback", "message_setting", "my_other", ""):
-                    expect = (orders and key == "my_order") or (offers and key == "activity_service")
-                    assert drawer(table, flags, entry, key, pool) == expect
+                for key in (*labels,"device_share","other_settings","my_order_more","my_order_extra__",
+                            "activity_foobarX","12345678_service","help_feedback","message_setting",
+                            "my_other","terms_agreementx","xerms_agreements","about_apx","xbout_app",""):
+                    assert drawer(table,flags,entry,key,pool)==(labels.get(key) in flags), (entry,key,flags)
         print(version, "independent drawer flags and packed slivers OK")
 
 
@@ -249,25 +254,36 @@ def camera_filters(folder):
     print("576 camera list and selection cases OK")
 
 
-def theme_checks(folder):
-    for key,bg,card in (("BLACK",0x18250,0x254988),("GRAY",0x20dbc8,0x20e0c0)):
+def theme_checks(folder, original):
+    for key,bg,card in (("BLACK",0x18250,0x20dbc8),("GRAY",0x20dbc8,0x1f1280)):
         words=recipes(folder,key)
         def check(at,target,gap=4):
-            first,second=words[at],words[at+gap]
+            # A pool load may keep one of the two original instructions.
+            def patched(pc):
+                return words.get(pc, int.from_bytes(original[pc:pc+4],"little"))
+            assert at in words or at+gap in words
+            first,second=patched(at),patched(at+gap)
             assert first&0xffc003e0==0x91400360
             assert second&0xffc003ff==0xf9400000|(first&31)*33
             assert ((first>>10&4095)<<12)+8*(second>>10&4095)==target
-        for pc in (0x3b41fc0,0x49fb224,0x47de97c,0x3bc85fc,0x3bed130,0x44f1960,0x3bd2800,0x47e5cfc):
+        for pc in (0x3b41fc0,0x49fb224,0x47de97c,0x3bc85fc,0x3bed130,0x44f1960,0x3bd2800,0x47e5cfc,
+                   0x38c1788,0x4403b88,0x42ca064,0x42c9b30,0x49fa304,0x3719c48,0x44147bc,0x44147f8):
             check(pc,bg)
-        for pc in (0x3c44f48,0x44d3710,0x44d5260,0x44d6268,0x44e8808,0x445db64,0x445dc4c,0x3bc61c4,0x3bd2618):
+        for pc in (0x3c44f48,0x44d3710,0x44d5260,0x44d6268,0x44e8808,0x445db64,0x445dc4c,0x3bc61c4,0x3bd2618,
+                   0x38c110c,0x437dfc8,0x4513304,0x4575fdc,0x49f961c,0x49f9748,0x42c3840):
             check(pc,card)
         for pc in (0x3c435b0,0x3c44300):
             check(pc,card,8)
-        for pc in (0x47dfbe8,0x3c4368c,0x3c443dc,0x3c451a0,0x445bbfc,0x445e178,0x4461c24):
+        for pc in (0x47dfbe8,0x3c4368c,0x3c443dc,0x3c451a0,0x445bbfc,0x445e178,0x4461c24,
+                   0x45ce9e8,0x45d02a4,0x45d0df8,0x462dd64):
             check(pc,0x18308)
         for pc,dest in ((0x3b41fbc,0x3b42094),(0x4798df0,0x3b41fc0),
-                        (0x3b41fd0,0x4798df4),(0x3bc860c,0x3bee6a4)):
+                        (0x3b41fd0,0x4798df4),(0x3bc860c,0x3bee6a4),(0x42ca074,0x3bee6a4)):
             assert words[pc]>>26==5 and pc+4*signed(words[pc],26)==dest
+        for pc in (0x4268e98,0x426904c):
+            check(pc,0x106b58 if key=="BLACK" else 0x26fd40)
+        check(0x42c35f0,0x20e0c0 if key=="BLACK" else 0x2099a8)
+        assert all(words[pc]==0xd503201f for pc in (0x4263524,0x426b21c,0x426d500,0x4268e94,0x4269048))
         assert words[0x47e0c18]==0xb8013016
         assert words[0x12dc3cc]==0x81ef432b
         assert not set(words)&set(recipes(folder,"TABS_7"))
@@ -277,11 +293,13 @@ def theme_checks(folder):
 def check_binaries(paths):
     with TemporaryDirectory() as directory:
         files = []
+        original = None
         for i, path in enumerate(paths):
             with ZipFile(path) as package:
                 with ZipFile(BytesIO(package.read("config.arm64_v8a.apk"))) as split:
                     target = Path(directory) / f"app{i}.so"
                     target.write_bytes(split.read("lib/arm64-v8a/libapp.so"))
+                    if target.stat().st_size==82052000: original=target.read_bytes()
                     files.append(str(target))
         compiler = ["javac"] if shutil.which("javac") else ["java", "-m", "jdk.compiler/com.sun.tools.javac.Main"]
         subprocess.run(compiler + ["-d", directory,
@@ -294,7 +312,7 @@ def check_binaries(paths):
         subprocess.run(["java", "-Dbotslab.test.dir=" + directory, "-cp", directory,
             "cv.nguoiquanli.nqlpatches.extension.botslab.BotslabSettingsTest", *files], check=True)
         camera_filters(Path(directory))
-        theme_checks(Path(directory))
+        if original is not None: theme_checks(Path(directory), original)
         if (Path(directory) / "ROW_LOOP").exists():
             compact_drawer(Path(directory))
 

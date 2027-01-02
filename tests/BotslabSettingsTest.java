@@ -15,7 +15,7 @@ public final class BotslabSettingsTest {
 
     private static void verify300(File file,String pattern,Map<String,String> profile) throws Exception {
         Map<String,String> plan=BotslabResolver.discover(file,new String[]{pattern},List.of(profile));
-        check(plan.size()==33);
+        check(plan.size()==35);
         Botslab300.extend(plan);
         Set<String> runtime=Set.of("GRAY","BLACK","VI");
         try (RandomAccessFile out=new RandomAccessFile(file,"rw")) {
@@ -25,15 +25,17 @@ public final class BotslabSettingsTest {
                 if ("VI".equals(locale)) Choices.apply(out,plan.get(locale));
                 for (String theme:List.of("BLACK","GRAY","ORIGINAL")) {
                     if (runtime.contains(theme)) Choices.apply(out,plan.get(theme));
-                    for (int bits=0;bits<8;bits++) {
+                    for (int bits=0;bits<32;bits++) {
                         Set<String> off=new HashSet<>();
                         for (Choices c:Choices.ALL) {
                             if (c.id.equals("OFFERS") && (bits&1)!=0 ||
                                 c.id.equals("ORDERS") && (bits&2)!=0 ||
-                                c.id.equals("MARKETING") && (bits&4)!=0) c.toggle(off,false);
+                                c.id.equals("TERMS") && (bits&4)!=0 ||
+                                c.id.equals("ABOUT") && (bits&8)!=0 ||
+                                c.id.equals("MARKETING") && (bits&16)!=0) c.toggle(off,false);
                         }
                         List<String> restore=Choices.restore(plan.keySet(),off);
-                        check(restore.contains("ROW_LOOP")==((bits&3)==3));
+                        check(restore.contains("ROW_LOOP")==((bits&15)==15));
                         for (String id:restore) Choices.undo(out,plan.get(id));
                         for (int mask=0;mask<8;mask++) {
                             int bit=1;
@@ -58,25 +60,25 @@ public final class BotslabSettingsTest {
             Choices.undo(out,plan.get("SETTINGS"));
         }
         check(Botslab300.matches(file));
-        System.out.println("3.0.0 verified 384 tab, offer, order, privacy, language and theme combinations with byte-exact rollback");
+        System.out.println("3.0.0 verified 1536 tab, offer, drawer, privacy, language and theme combinations with byte-exact rollback");
     }
 
     private static void verify(String path, String[] patterns, List<Map<String,String>> profiles) throws Exception {
         File file=new File(path);
         if (Botslab300.matches(file)) verify300(file,patterns[1],profiles.get(1));
         Map<String,String> found=BotslabResolver.discover(file,patterns,profiles);
-        check(found.size()==33 && found.containsKey("SETTINGS"));
+        check(found.size()==(found.containsKey("ABOUT")?35:33) && found.containsKey("SETTINGS"));
         boolean compact="".equals(found.get("SUPPORT"));
         check(compact=="".equals(found.get("HOMEBASE")));
         for (Choices c:Choices.ALL) if(c.kind!=Choices.GATE && c.kind!=Choices.TAB)
-            for (String id:c.keys) if (!CAMERA_AND_PRIVACY.contains(id))
+            for (String id:c.keys) if (!CAMERA_AND_PRIVACY.contains(id) && !Set.of("TERMS","ABOUT").contains(id))
             check(found.containsKey(id) && (!found.get(id).isEmpty() ||
                 (compact && (id.equals("SUPPORT") || id.equals("HOMEBASE")))));
         // Every builder in both original APKs must yield the previously verified edit sequence.
         boolean exact=false;
         for (Map<String,String> profile:profiles) {
             boolean same=true;
-            for (String key:profile.keySet()) same &= found.get(key).trim().equals(profile.get(key).trim());
+            for (String key:profile.keySet()) same &= found.containsKey(key) && found.get(key).trim().equals(profile.get(key).trim());
             exact|=same;
         }
         check(compact || exact);
@@ -186,12 +188,18 @@ public final class BotslabSettingsTest {
         if (System.getProperty("botslab.test.dir")!=null)
             for (String key:recipes.keySet())
                 Files.writeString(Paths.get(System.getProperty("botslab.test.dir"),key),recipes.get(key));
-        check(ids.size()==39 && ids.containsAll(CAMERA_AND_PRIVACY));
+        check(ids.size()==41 && ids.containsAll(CAMERA_AND_PRIVACY));
         ids.removeAll(CAMERA_AND_PRIVACY);
         ids.add("SINGLE_TAB"); ids.add("ROW_LOOP");
         check(!Choices.restore(ids,Set.of("STORE")).contains("SINGLE_TAB"));
         check(Choices.restore(ids,Set.of("ORDERS")).equals(List.of("ORDERS")));
-        check(Choices.restore(ids,Set.of("ORDERS","OFFERS")).equals(List.of("ORDERS","OFFERS","ROW_LOOP")));
+        check(Choices.restore(ids,Set.of("ORDERS","OFFERS")).equals(List.of("ORDERS","OFFERS")));
+        check(Choices.restore(ids,Set.of("ORDERS","OFFERS","ABOUT","TERMS")).equals(
+                List.of("ORDERS","TERMS","ABOUT","OFFERS","ROW_LOOP")));
+        Set<String> sidebar=Set.of("TERMS","ABOUT","ORDERS","ROW_LOOP");
+        check(Choices.load(sidebar,null,false,true).equals(Set.of("TERMS","ABOUT")));
+        check(Choices.load(sidebar,Set.of("ORDERS"),true,true).equals(Set.of("ORDERS","my_order","TERMS","ABOUT")));
+        check(Choices.load(sidebar,Set.of("SIDEBAR_SET","ABOUT"),true,true).equals(Set.of("ABOUT")));
         check(Choices.restore(Set.of("OFFERS","ROW_LOOP"),Set.of("OFFERS")).equals(List.of("OFFERS","ROW_LOOP")));
         check(Choices.restore(Set.of("STORE","SINGLE_TAB"),Set.of("STORE")).equals(List.of("STORE","SINGLE_TAB")));
         check(Choices.restore(ids,Collections.emptySet()).isEmpty());
@@ -207,7 +215,7 @@ public final class BotslabSettingsTest {
             Matcher m=Pattern.compile("\"(\\w+)\" to \"\"\"(.*?)\"\"\"",Pattern.DOTALL).matcher(table);
             Map<String,String> profile=new LinkedHashMap<>();
             while (m.find()) profile.put(m.group(1),m.group(2).replaceAll("(?m)^ +",""));
-            check(profile.size()==21 && ids.containsAll(profile.keySet()));
+            check(profile.size()==(id.equals("300")?23:21) && ids.containsAll(profile.keySet()));
             profiles.add(profile);
         }
         for (String path:args) {

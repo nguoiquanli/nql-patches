@@ -41,6 +41,8 @@ final class Choices {
         new Choices(1,CONFIG,"home_small_view","Ẩn chế độ xem thu gọn","Hide compact view");
         new Choices(1,CONFIG,"home_add_scene","Ẩn Thêm ngữ cảnh","Hide Add scene");
         new Choices(2,UI,"ORDERS","Ẩn Đơn hàng của tôi","Hide My orders","my_order");
+        new Choices(2,UI,"TERMS","Ẩn Điều khoản & Thỏa thuận","Hide Terms & Agreements");
+        new Choices(2,UI,"ABOUT","Ẩn Giới thiệu về Botslab","Hide About Botslab");
         new Choices(3,UI,"OFFERS","Ẩn ưu đãi đăng ký và nhắc gia hạn","Hide subscription offers and renewal prompts",
                 "SHIELD","BANNERS","REMINDERS","HOMEBASE","CAMERA","DOORBELL","LIVE_OFFER","DEVICE_OFFERS");
         new Choices(3,CONFIG,"camera_device_abroad_insurance","Ẩn bảo hành mở rộng","Hide extended warranty");
@@ -69,9 +71,14 @@ final class Choices {
     static Set<String> load(Set<String> installed,Set<String> saved,boolean individual,boolean aot) {
         Set<String> off=new HashSet<>();
         for (Choices c:ALL) if ((aot || c.kind==GATE) && c.available(installed)) {
-            boolean disabled=c.kind==TAB && !individual
-                    ? saved==null || saved.contains("CAMERA_TABS")
-                    : saved!=null && !Collections.disjoint(c.keys,saved);
+            boolean disabled;
+            if ((c.id.equals("TERMS") || c.id.equals("ABOUT")) && (saved==null || !saved.contains("SIDEBAR_SET"))) {
+                disabled=true;
+            } else if (c.kind==TAB && !individual) {
+                disabled=saved==null || saved.contains("CAMERA_TABS");
+            } else {
+                disabled=saved!=null && !Collections.disjoint(c.keys,saved);
+            }
             if (disabled) c.toggle(off,false);
         }
         return off;
@@ -89,7 +96,7 @@ final class Choices {
             boolean off=disabled.contains(key);
             if (off) result.add(key);
             if (c.kind==UI && c.group==0) { nav=true; activeNav|=!off; }
-            if (key.equals("ORDERS") || key.equals("OFFERS")) {
+            if (key.equals("ORDERS") || key.equals("TERMS") || key.equals("ABOUT") || key.equals("OFFERS")) {
                 drawer=true; activeDrawer|=!off;
             }
         }

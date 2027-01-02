@@ -225,66 +225,66 @@ public final class Botslab300 {
         // The two themes are alternatives applied to a private copy at startup.
         plan.put("BLACK",
                 "12ccc94 442b9b45 432b9b45\n" +
-                "12ccc98 ef432b8e e5472b95\n" +
-                "12ccc9c 2bee452b 2bba432b\n" +
+                "12ccc98 ef432b8e c6442b95\n" +
+                "12ccc9c 2bee452b 2ba4442b\n" +
                 "12ccca0 452b9b45 432b9b45\n" +
                 "12ccca4 fc432bed ef432bc2\n" +
                 "12ccca8 2bf5432b 2bbf432b\n" +
                 "12cccac 442bfb43 432b8d44\n" +
-                "12cccb0 bf482b8d e5472bfb\n" +
-                "12ccce8 432b8e44 472b9543\n" +
-                "12cccec ee452bef ba432be5\n" +
+                "12cccb0 bf482b8d c6442bfb\n" +
+                "12ccce8 432b8e44 442b9543\n" +
+                "12cccec ee452bef a4442bc6\n" +
                 "12cccf4 432bed45 432bc243\n" +
                 "12cccf8 f5432bfc bf432bef\n" +
                 "12cccfc 2bfb432b 2b8d442b\n" +
-                "12ccd00 442b8d44 472bfb43\n" +
-                "12ccd04 ef432b8e ef432be5\n" +
+                "12ccd00 442b8d44 442bfb43\n" +
+                "12ccd04 ef432b8e ef432bc6\n" +
                 "12ccd38 2b8e442b 2b95432b\n" +
-                "12ccd3c 452bef43 432be547\n" +
-                "12ccd40 9b452bee 9b452bba\n" +
+                "12ccd3c 452bef43 442bc644\n" +
+                "12ccd40 9b452bee 9b452ba4\n" +
                 "12ccd44 2bed452b 2bc2432b\n" +
                 "12ccd48 432bfc43 432bef43\n" +
                 "12ccd4c fb432bf5 8d442bbf\n" +
                 "12ccd50 2b8d442b 2bfb432b\n" +
-                "12ccd54 432b8e44 432be547\n" +
-                "12ccd8c eb452b95 e5472b95\n" +
-                "12ccd90 2bea452b 2bba432b\n" +
+                "12ccd54 432b8e44 432bc644\n" +
+                "12ccd8c eb452b95 c6442b95\n" +
+                "12ccd90 2bea452b 2ba4442b\n" +
                 "12ccd9c 2bf5432b 2bbf432b\n" +
                 "12ccda0 442bea45 432b8d44\n" +
-                "12ccda4 b8432b8d e5472bfb\n" +
+                "12ccda4 b8432b8d c6442bfb\n" +
                 "12ccdd4 8e442b9b 95432b9b\n" +
-                "12ccdd8 2bef432b 2be5472b\n" +
-                "12ccddc 452bee45 452bba43\n" +
+                "12ccdd8 2bef432b 2bc6442b\n" +
+                "12ccddc 452bee45 452ba444\n" +
                 "12ccde0 ed452b9b c2432b9b\n" +
                 "12ccde4 2bfc432b 2bef432b\n" +
                 "12ccde8 432bf543 442bbf43\n" +
                 "12ccdec 8d442bfb fb432b8d\n" +
-                "12ccdf0 2b8e442b 2be5472b\n" +
+                "12ccdf0 2b8e442b 2bc6442b\n" +
                 "12cce20 2beb452b 2b95432b\n" +
-                "12cce24 452b9543 432be547\n" +
-                "12cce28 e9452bea e9452bba\n" +
+                "12cce24 452b9543 442bc644\n" +
+                "12cce28 e9452bea e9452ba4\n" +
                 "12cce30 452bef43 432bef43\n" +
                 "12cce34 ea452bf0 8d442bbf\n" +
                 "12cce38 2b8d442b 2bfb432b\n" +
-                "12cce3c 432bb843 432be547\n" +
-                "12cce6c 432b8e44 472b9543\n" +
-                "12cce70 ee452bef ba432be5\n" +
+                "12cce3c 432bb843 432bc644\n" +
+                "12cce6c 432b8e44 442b9543\n" +
+                "12cce70 ee452bef a4442bc6\n" +
                 "12cce7c f5432bfc bf432bef\n" +
                 "12cce80 2bfb432b 2b8d442b\n" +
-                "12cce84 432b8d44 472bfb43\n" +
-                "12cce88 95432bef 95432be5\n" +
+                "12cce84 432b8d44 442bfb43\n" +
+                "12cce88 95432bef 95432bc6\n" +
                 "12cceb4 492b9b45 432b9b45\n" +
-                "12cceb8 9d492b9d e5472b95\n" +
-                "12ccebc 2bea452b 2bba432b\n" +
+                "12cceb8 9d492b9d c6442b95\n" +
+                "12ccebc 2bea452b 2ba4442b\n" +
                 "12ccec8 2bf5432b 2bbf432b\n" +
                 "12ccecc 442bea45 432b8d44\n" +
-                "12cced0 b8432b8d e5472bfb\n" +
+                "12cced0 b8432b8d c6442bfb\n" +
                 "12ccf00 9d492b9b 95432b9b\n" +
-                "12ccf04 2b9d492b 2be5472b\n" +
-                "12ccf08 452bea45 452bba43\n" +
+                "12ccf04 2b9d492b 2bc6442b\n" +
+                "12ccf08 452bea45 452ba444\n" +
                 "12ccf14 452bfb43 442bbf43\n" +
                 "12ccf18 8d442bea fb432b8d\n" +
-                "12ccf1c 2bb8432b 2be5472b\n" +
+                "12ccf1c 2bb8432b 2bc6442b\n" +
                 "12da9a8 818181f5 818181bf\n" +
                 "12daa00 432b8a81 442b8a81\n" +
                 "12daa04 818181fb 8181818d\n" +
@@ -301,67 +301,65 @@ public final class Botslab300 {
 
         // Same semantic slots as BLACK, with distinct charcoal background and cards.
         plan.put("GRAY",
-                "12ccc98 ef432b8e a4442bc6\n" +
-                "12ccc9c 2bee452b 2bba432b\n" +
+                "12ccc98 ef432b8e b8432bc6\n" +
+                "12ccc9c 2bee452b 2bd9442b\n" +
                 "12ccca0 452b9b45 432b9b45\n" +
                 "12ccca4 fc432bed ef432bc2\n" +
                 "12ccca8 2bf5432b 2bbf432b\n" +
                 "12cccac 442bfb43 432b8d44\n" +
-                "12cccb0 bf482b8d a4442bfb\n" +
-                "12ccce8 432b8e44 442bc644\n" +
-                "12cccec ee452bef ba432ba4\n" +
+                "12cccb0 bf482b8d b8432bfb\n" +
+                "12ccce8 432b8e44 432bc644\n" +
+                "12cccec ee452bef d9442bb8\n" +
                 "12cccf4 432bed45 432bc243\n" +
                 "12cccf8 f5432bfc bf432bef\n" +
                 "12cccfc 2bfb432b 2b8d442b\n" +
-                "12ccd00 442b8d44 442bfb43\n" +
-                "12ccd04 ef432b8e ef432ba4\n" +
+                "12ccd00 442b8d44 432bfb43\n" +
+                "12ccd04 ef432b8e ef432bb8\n" +
                 "12ccd38 2b8e442b 2bc6442b\n" +
-                "12ccd3c 452bef43 432ba444\n" +
-                "12ccd40 9b452bee 9b452bba\n" +
+                "12ccd3c 452bef43 442bb843\n" +
+                "12ccd40 9b452bee 9b452bd9\n" +
                 "12ccd44 2bed452b 2bc2432b\n" +
                 "12ccd48 432bfc43 432bef43\n" +
                 "12ccd4c fb432bf5 8d442bbf\n" +
                 "12ccd50 2b8d442b 2bfb432b\n" +
-                "12ccd54 432b8e44 432ba444\n" +
+                "12ccd54 432b8e44 432bb843\n" +
                 "12ccd88 432b9b45 442b9b45\n" +
-                "12ccd8c eb452b95 a4442bc6\n" +
-                "12ccd90 2bea452b 2bba432b\n" +
+                "12ccd8c eb452b95 b8432bc6\n" +
+                "12ccd90 2bea452b 2bd9442b\n" +
                 "12ccd9c 2bf5432b 2bbf432b\n" +
                 "12ccda0 442bea45 432b8d44\n" +
-                "12ccda4 b8432b8d a4442bfb\n" +
+                "12ccda4 b8432b8d b8432bfb\n" +
                 "12ccdd4 8e442b9b c6442b9b\n" +
-                "12ccdd8 2bef432b 2ba4442b\n" +
-                "12ccddc 452bee45 452bba43\n" +
+                "12ccdd8 2bef432b 2bb8432b\n" +
+                "12ccddc 452bee45 452bd944\n" +
                 "12ccde0 ed452b9b c2432b9b\n" +
                 "12ccde4 2bfc432b 2bef432b\n" +
                 "12ccde8 432bf543 442bbf43\n" +
                 "12ccdec 8d442bfb fb432b8d\n" +
-                "12ccdf0 2b8e442b 2ba4442b\n" +
+                "12ccdf0 2b8e442b 2bb8432b\n" +
                 "12cce20 2beb452b 2bc6442b\n" +
-                "12cce24 452b9543 432ba444\n" +
-                "12cce28 e9452bea e9452bba\n" +
+                "12cce24 452b9543 442bb843\n" +
+                "12cce28 e9452bea e9452bd9\n" +
                 "12cce30 452bef43 432bef43\n" +
                 "12cce34 ea452bf0 8d442bbf\n" +
                 "12cce38 2b8d442b 2bfb432b\n" +
-                "12cce3c 432bb843 432ba444\n" +
-                "12cce6c 432b8e44 442bc644\n" +
-                "12cce70 ee452bef ba432ba4\n" +
+                "12cce6c 432b8e44 432bc644\n" +
+                "12cce70 ee452bef d9442bb8\n" +
                 "12cce7c f5432bfc bf432bef\n" +
                 "12cce80 2bfb432b 2b8d442b\n" +
-                "12cce84 432b8d44 442bfb43\n" +
-                "12cce88 95432bef 95432ba4\n" +
+                "12cce84 432b8d44 432bfb43\n" +
+                "12cce88 95432bef 95432bb8\n" +
                 "12cceb4 492b9b45 442b9b45\n" +
-                "12cceb8 9d492b9d a4442bc6\n" +
-                "12ccebc 2bea452b 2bba432b\n" +
+                "12cceb8 9d492b9d b8432bc6\n" +
+                "12ccebc 2bea452b 2bd9442b\n" +
                 "12ccec8 2bf5432b 2bbf432b\n" +
                 "12ccecc 442bea45 432b8d44\n" +
-                "12cced0 b8432b8d a4442bfb\n" +
+                "12cced0 b8432b8d b8432bfb\n" +
                 "12ccf00 9d492b9b c6442b9b\n" +
-                "12ccf04 2b9d492b 2ba4442b\n" +
-                "12ccf08 452bea45 452bba43\n" +
+                "12ccf04 2b9d492b 2bb8432b\n" +
+                "12ccf08 452bea45 452bd944\n" +
                 "12ccf14 452bfb43 442bbf43\n" +
                 "12ccf18 8d442bea fb432b8d\n" +
-                "12ccf1c 2bb8432b 2ba4442b\n" +
                 "12da9a8 818181f5 818181bf\n" +
                 "12daa00 432b8a81 442b8a81\n" +
                 "12daa04 818181fb 8181818d\n" +
@@ -375,8 +373,8 @@ public final class Botslab300 {
                 "495cb9c f9415021 f9414c21\n" +
                 "495e5e4 91415b60 91483760\n" +
                 "495e5e8 f943f000 f945e400\n");
-        plan.put("BLACK",plan.get("BLACK")+surfaces(0x18250,0x254988));
-        plan.put("GRAY",plan.get("GRAY")+surfaces(0x20dbc8,0x20e0c0));
+        plan.put("BLACK",plan.get("BLACK")+surfaces(0x18250,0x20dbc8));
+        plan.put("GRAY",plan.get("GRAY")+surfaces(0x20dbc8,0x1f1280));
     }
 
     private static final int NOP=0xd503201f;
@@ -444,6 +442,8 @@ public final class Botslab300 {
     private static String surfaces(int background,int card) {
         StringBuilder out=new StringBuilder();
         final int white=0x18308, secondary=0x879b8, darkInk=0x55100, muted=0x55d58;
+        final int divider=background==0x18250?0x20e0c0:0x2099a8;
+        final int knob=background==0x18250?0x106b58:0x26fd40;
         // Home also paints two WebPs over its gradient. Omit just the decorative
         // top layer and use the space to tint the opaque lower Image.color (field
         // 35) before returning. Keep its size, fit and the shortcut stack intact.
@@ -488,10 +488,14 @@ public final class Botslab300 {
 
         // Classic Settings omits Scaffold.backgroundColor. Set field 67 and share
         // the identical tail of the modern Scaffold constructor, including its return.
-        replaceLoad(out,0x3bc85fc,1,0x910082c1,0xb8053001,background);
-        edit(out,0x3bc8604,0xf9657f62,0xb8043001);
-        edit(out,0x3bc8608,0xb8057002,0x910082c1);
-        edit(out,0x3bc860c,0x9100c2c2,0x14009826);
+        for (int pc:new int[]{0x3bc85fc,0x42ca064}) {
+            // Settings and multi-preview have identical Scaffold tails. Populate
+            // backgroundColor, then rejoin the common flag stores and return.
+            replaceLoad(out,pc,1,0x910082c1,0xb8053001,background);
+            edit(out,pc+8,0xf9657f62,0xb8043001);
+            edit(out,pc+12,0xb8057002,0x910082c1);
+            edit(out,pc+16,0x9100c2c2,0x14000000|(((0x3bee6a4-pc-16)>>2)&0x3ffffff));
+        }
         replaceLoad(out,0x3bed130,2,0xb8413002,0x8b1c8042,background);
         color(out,0x3402dfc,1,0xb92a8,background);
         color(out,0x44e8270,0,0x567e0,card);
@@ -514,6 +518,28 @@ public final class Botslab300 {
         color(out,0x47e5a58,16,0x317d8,secondary);
         color(out,0x47e5cfc,1,0x567e0,background);
 
+        // Flutter also wraps the help document in a white title bar and body.
+        color(out,0x38c110c,3,white,card);
+        color(out,0x38c1788,0,white,background);
+        color(out,0x4403b88,16,white,background);
+        // Remove-device footers keep their original red foreground.
+        for (int pc:new int[]{0x437dfc8,0x4513304,0x4575fdc}) color(out,pc,30,white,card);
+        color(out,0x44147bc,1,0x567e0,background);
+        color(out,0x44147f8,0,0x567e0,background);
+
+        // Multi-camera toolbar, grid, device selection and landscape gutters.
+        color(out,0x49f961c,30,white,card);
+        color(out,0x49f9748,16,white,card);
+        color(out,0x49fa304,16,white,background);
+        color(out,0x3719c48,16,white,background);
+        color(out,0x42c9b30,16,0x567e0,background);
+        color(out,0x42c35f0,1,0x9ec20,divider);
+        color(out,0x42c3840,16,white,card);
+        // Two const Icon.color references, including one spanning two words.
+        edit(out,0x12e3048,0x462b8181,0x432b8181);
+        edit(out,0x12e304c,0x81818186,0x818181bf);
+        edit(out,0x12e305c,0x86462b81,0xbf432b81);
+
         // All three tab builders take Container.color from widget field 27.
         // Match their SafeArea and Scaffold, leaving the player texture alone.
         replaceLoad(out,0x44d3710,3,0xb841b043,0x8b1c8063,card);
@@ -527,7 +553,21 @@ public final class Botslab300 {
         // Mute, idle recording and screenshot. The recording state stays red.
         for (int pc:new int[]{0x445bbfc,0x445e178,0x4461c24})
             replaceLoad(out,pc,1,0xb843b001,0x8b1c8021,white);
+        // The collapsible and secondary bars pass their own dark icon override.
+        // Take the existing white fallback only on the idle paths.
+        edit(out,0x4263524,0x54000061,NOP);
+        edit(out,0x426b21c,0x54000061,NOP);
+        edit(out,0x426d500,0x54000081,NOP);
+        replaceLoad(out,0x45ce9e8,3,0xb842b003,0x8b1c8063,white);
+        for (int pc:new int[]{0x45d02a4,0x45d0df8})
+            replaceLoad(out,pc,1,0xb842b001,0x8b1c8021,white);
+        color(out,0x462dd64,1,darkInk,white);
         // PTZ center, directional pad and playback speed selector.
+        for (int pc:new int[]{0x4268e98,0x426904c}) {
+            edit(out,pc-4,0x54000081,NOP);
+            color(out,pc,7,white,knob);
+        }
+        color(out,0x4268e60,4,0x317d8,secondary);
         color(out,0x445db64,4,white,card);
         color(out,0x445db4c,1,0x317d8,secondary);
         edit(out,0x445dc58,0xb8023001,0xb8023002); // center uses pad fill, arrows stay white

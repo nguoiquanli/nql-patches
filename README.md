@@ -24,7 +24,7 @@
 | 5 | <img src=".github/assets/universal-icon.svg" width="24" height="24" align="absmiddle" alt=""> [**Universal**](PATCHES.md#universal) | 12 | — | — |
 <!-- PATCHES_END -->
 
-**Botslab** · Use the 3.0.0 XAPK with its ARM64 split or a merged APK. Open **Settings → Patch settings** to choose a theme, manage subscription offers or hide individual Home shortcuts and camera tabs. Hiding all three camera tabs collapses the bar. Saving restarts Botslab and ends the current camera session.
+**Botslab** · Use the 3.0.0 XAPK with its ARM64 split or a merged APK. Open **Settings → Patch settings**, choose a category and return to the main page to **Save**. Saving ends the current camera session and restarts Botslab. Hide all three camera tabs to collapse the bar.
 
 Localized settings, theme changes and custom Flutter controls can use about 80 MB of private storage. Splash ads and the Facebook and Firebase manifest flags are selected at patch time.
 

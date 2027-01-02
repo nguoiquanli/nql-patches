@@ -120,7 +120,7 @@ internal object BotslabUi {
         RECORDER 3a59ae0 384 130 f84003a0 f80003a1 7a6151e819a6358c
         PROFILE_BANNERS 47e23b8 64 49 91400370 f9400210 4c2013ed1d990b4b
         PROFILE_BANNERS 47e3704 64 64 9140037e f94003de 747f7de3bb3cc042
-        ROW_LOOP 47df27c 64 469 d65f03c0 94000000 c7f45c2732c5e4d0
+        ROW_LOOP 47df27c 64 503 d65f03c0 94000000 9f04a58223e2e1c2
         CLASSIC 3bc84e0 32 70 aa0303e0 aa0203e3 85b2557a033b773a
         MODERN 3bee584 32 66 385ff030 385ff011 eee9ccf48000b8da
         TAPS 3bca2ec 0 112 a9bf79fd aa0f03fd 10f0423a1db93780
@@ -335,6 +335,10 @@ internal object BotslabUi {
             3a4309c d503201f 54002960
         """,
     )
+    // In 3.0.0 all three lists share one empty-card return and the last two
+    // share their identical final Padding stores. The saved space tests the
+    // four exact ASCII keys. Check the tagged length and first/last eight
+    // bytes (overlapping for about_app). No other 16-byte key hides a row.
     private val v300 = mapOf(
         "SINGLE_TAB" to """
             47ace78 350000a1 7100083f
@@ -464,9 +468,9 @@ internal object BotslabUi {
             47df28c d2807c11 f8407022
             47df290 f2a00071 f100405f
             47df294 8b11001e d503201f
-            47df298 f87e7abe f100805f
+            47df298 f87e7abe f100485f
             47df29c d63f03c0 d503201f
-            47df2a0 372000a0 d65f03c0
+            47df2a0 372000a0 140000a4
             47df31c eb01005f f85e83a3
             47df320 540007ca eb01005f
             47df324 f85e83a3 540000ca
@@ -476,45 +480,67 @@ internal object BotslabUi {
             47df344 f8007002 14000035
             47df36c f81e03a0 97ffffc5
             47df52c b8427041 1400000e
-            47df530 8b1c8021 91407b70
-            47df534 f85ff020 f946ce10
-            47df538 d34c7c00 f840f023
-            47df53c d2807c11 f840f204
-            47df540 f2a00071 eb04007f
-            47df544 8b11001e 54ffeae1
-            47df548 f87e7abe f85f03a4
-            47df54c d63f03c0 910273de
-            47df550 372000a0 d65f03c0
+            47df530 8b1c8021 f100805f
+            47df534 f85ff020 54000141
+            47df538 d34c7c00 f840f024
+            47df53c d2807c11 91491f70
+            47df540 f2a00071 f9447210
+            47df544 8b11001e f840f205
+            47df548 f87e7abe eb05009f
+            47df54c d63f03c0 d503201f
+            47df550 372000a0 91428f70
+            47df554 f9633760 f943be10
+            47df558 aa1d03ef d503201f
+            47df55c a8c179fd d65f03c0
             47df5cc eb01005f f85e83a3
             47df5d0 540007ca eb01005f
             47df5d4 f85e83a3 540000ca
             47df5e8 eb80045f 14000004
             47df5ec 54000060 b840b061
-            47df5f0 9419357e 34fffb21
+            47df5f0 9419357e 34ffe5a1
             47df5f4 f8007002 14000035
             47df61c f81e03a0 97ffff19
             47df7c4 b842b041 1400000e
-            47df7c8 8b1c8021 91491f70
-            47df7cc f85ff020 f9447210
-            47df7d0 d34c7c00 f8417023
-            47df7d4 d2807c11 f8417204
-            47df7d8 f2a00071 eb04007f
-            47df7dc 8b11001e 54ffd621
-            47df7e0 f87e7abe 17ffff56
+            47df7c8 8b1c8021 91407b70
+            47df7cc f85ff020 f946ce10
+            47df7d0 d34c7c00 14000003
+            47df7d4 d2807c11 91428f70
+            47df7d8 f2a00071 f9418a10
+            47df7dc 8b11001e f840f024
+            47df7e0 f87e7abe f840f205
+            47df7e4 d63f03c0 eb05009f
+            47df7e8 372000a0 54ffeba1
+            47df7ec f9633760 8b420421
+            47df7f0 aa1d03ef 8b420610
+            47df7f4 a8c179fd 14000082
             47df864 eb01005f f85e83a3
             47df868 540007ca eb01005f
             47df86c f85e83a3 540000ca
             47df880 eb80045f 14000004
             47df884 54000060 b840b061
-            47df888 941934d8 34fffb21
+            47df888 941934d8 34ffd0e1
             47df88c f8007002 14000035
             47df8b4 f81e03a0 97fffe73
+            47df9f8 9142a361 17ffff5a
+            47df9fc f9430c21 f8407024
+            47dfa00 b800f001 f8407205
+            47dfa04 f85f83a1 eb05009f
+            47dfa08 b800b001 54ffdaa1
+            47dfa0c aa1d03ef f85f03a4
+            47dfa10 a8c179fd 910273de
+            47dfa14 d65f03c0 d61f03c0
         """,
         "ORDERS" to """
-            47df294 d503201f 540014e0
+            47df294 d503201f 540029a0
         """,
         "OFFERS" to """
-            47df29c d503201f 54002960
+            47df54c d503201f 54001500
+        """,
+        "TERMS" to """
+            47df558 d503201f 140000a1
+        """,
+        "ABOUT" to """
+            47df29c d503201f 540029c0
         """,
     )
 }

@@ -16,7 +16,7 @@ import java.util.*;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** Flutter startup and the Settings row are the only two integration points. */
+/** Flutter startup, Settings and the embedded browser callbacks. */
 public final class Settings {
     private static final String ROOT="nql_botslab/";
     private static final String ARG="--aot-shared-library-name=";
@@ -30,6 +30,10 @@ public final class Settings {
     private static boolean aot;
     private static Dialog page;
     private static int theme;
+    private static volatile String webStyle;
+    public static void web(android.webkit.WebView view) {
+        if (webStyle!=null) DarkSurfaces.web(view,webStyle);
+    }
     static boolean hasThemes() { return aot && installed.contains("BLACK") && installed.contains("GRAY"); }
     static int theme() { return theme; }
     private static boolean localize() { return aot && installed.contains("VI") && vi(app); }
@@ -45,7 +49,10 @@ public final class Settings {
 
     private static void watch(Application application) {
         application.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
-            public void onActivityResumed(Activity a) { foreground=new WeakReference<>(a); }
+            public void onActivityResumed(Activity a) {
+                foreground=new WeakReference<>(a);
+                if (theme!=0) DarkSurfaces.resume(a);
+            }
             public void onActivityDestroyed(Activity a) {
                 if (foreground.get()==a) foreground.clear();
                 if (page!=null && page.getOwnerActivity()==a) { page.dismiss(); page=null; }
@@ -83,6 +90,10 @@ public final class Settings {
                     active=image;
                 }
                 disabled=Collections.unmodifiableSet(off);
+                if (theme!=0 && installed.contains("WEB")) {
+                    try { webStyle=read(ROOT+"WEB").replace("__THEME__",Integer.toString(theme)); }
+                    catch (IOException ignored) {}
+                }
             }
             if (active!=null) {
                 // Try the current settings image first, retaining the app's own
@@ -109,7 +120,7 @@ public final class Settings {
         return "vi".equals(c.getResources().getConfiguration().getLocales().get(0).getLanguage());
     }
     private static String stamp() throws Exception {
-        return "ui4:"+localize()+":"+app.getApplicationInfo().sourceDir+"@"+app.getPackageManager().getPackageInfo(app.getPackageName(),0).lastUpdateTime;
+        return "ui5:"+localize()+":"+app.getApplicationInfo().sourceDir+"@"+app.getPackageManager().getPackageInfo(app.getPackageName(),0).lastUpdateTime;
     }
     private static String read(String path) throws IOException {
         try (InputStream in=app.getAssets().open(path); ByteArrayOutputStream out=new ByteArrayOutputStream()) {
@@ -161,7 +172,9 @@ public final class Settings {
         File next=image(slot);
         boolean custom=custom(off,style);
         if (custom) build(next,off,style);
-        if (!prefs.edit().putBoolean("individualTabs",true).putBoolean("slot",slot).putInt("theme",style).putStringSet("off",new HashSet<>(off))
+        Set<String> saved=new HashSet<>(off);
+        if (installed.contains("TERMS")) saved.add("SIDEBAR_SET");
+        if (!prefs.edit().putBoolean("individualTabs",true).putBoolean("slot",slot).putInt("theme",style).putStringSet("off",saved)
                 .putString("apk",stamp()).putLong("bytes",custom?next.length():0).commit())
             throw new IOException("Cannot save preferences");
         // Unlink only after committing. An existing mapping stays valid until exit.

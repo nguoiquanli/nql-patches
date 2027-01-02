@@ -17,9 +17,11 @@ final class SettingsPage {
     private final Set<String> original, pending;
     private final int ink, muted, surface, background;
     private final Dialog dialog;
-    private TextView save;
+    private TextView save, title;
+    private ScrollView scroll;
+    private LinearLayout content;
+    private int current=-1, indexY;
     private boolean busy;
-    private final List<CompoundButton> switches=new ArrayList<>();
     private int style=Settings.theme();
 
     SettingsPage(Activity a, Set<String> off, boolean darkSurface) {
@@ -29,7 +31,7 @@ final class SettingsPage {
                 & View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR)==0;
         ink=dark?0xfff4f4f5:0xff303134;
         muted=dark?0xffadb3b8:0xff686d72;
-        surface=dark?(style==1?0xff1b1b1b:0xff272727):Color.WHITE;
+        surface=dark?(style==1?0xff161616:0xff212121):Color.WHITE;
         background=dark?(style==1?Color.BLACK:0xff161616):0xfff4f4f4;
         original=off;
         pending=new HashSet<>(off);
@@ -107,7 +109,6 @@ final class SettingsPage {
             option.setMinHeight(dp(56));
             option.setPadding(dp(10),0,dp(10),0);
             group.addView(option,-1,-2);
-            switches.add(option);
             if (style==i) group.check(option.getId());
         }
         group.setPadding(dp(10),0,dp(10),0);
@@ -132,7 +133,6 @@ final class SettingsPage {
             c.toggle(pending,on);
             update();
         });
-        switches.add(control);
         row.addView(control);
         ripple(row);
         row.setOnClickListener(v -> { if (!busy) control.toggle(); });
@@ -167,7 +167,7 @@ final class SettingsPage {
         back.setFocusable(true);
         back.setOnClickListener(v -> leave());
         top.addView(back,dp(54),dp(54));
-        TextView title=label(tr("Tùy chỉnh bản vá","Patch settings"),19,ink,true);
+        title=label("",19,ink,true);
         title.setGravity(Gravity.CENTER);
         top.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         save=label("",16,dark?0xff30dbce:0xff007f78,true);
@@ -178,27 +178,10 @@ final class SettingsPage {
         save.setOnClickListener(v -> confirm(false));
         top.addView(save,-2,dp(54));
         root.addView(top,-1,-2);
-        ScrollView scroll=new ScrollView(dialog.getContext());
-        LinearLayout content=column();
-        content.setPadding(dp(16),0,dp(16),dp(32));
+        scroll=new ScrollView(dialog.getContext());
+        content=column();
         scroll.addView(content,-1,-2);
-        int count=0;
-        for (int i=0;i<Choices.GROUPS.length;i++) {
-            LinearLayout card=column();
-            for (Choices c:Choices.ALL) if (c.group==i && Settings.available(c)) { item(card,c); count++; }
-            if (i==7 && Settings.hasThemes()) { themes(card); count++; }
-            if (card.getChildCount()==0) continue;
-            TextView section=label(Choices.GROUPS[i][vi?0:1],14,muted,true);
-            section.setPadding(dp(4),dp(22),0,dp(9));
-            content.addView(section);
-            GradientDrawable shape=new GradientDrawable();
-            shape.setColor(surface); shape.setCornerRadius(dp(16));
-            card.setBackground(shape);
-            card.setClipToOutline(true);
-            content.addView(card,-1,-2);
-        }
-        if (count==0) content.addView(label(tr("Chưa có bản vá có thể tùy chỉnh.",
-                "No configurable patches installed."),14,muted,false));
+        open(-1);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         dialog.setContentView(root);
         dialog.setCancelable(false);
@@ -213,6 +196,62 @@ final class SettingsPage {
         if (Build.VERSION.SDK_INT>=33) Api33.back(dialog,this::leave);
         return dialog;
     }
+    // Pages share one pending selection. Navigating never commits preferences
+    // or starts the restart flow. Only the index owns the Save action.
+    private void open(int group) {
+        if (busy) return;
+        if (current<0 && group>=0) indexY=scroll.getScrollY();
+        current=group;
+        boolean index=group<0;
+        title.setText(index?tr("Tùy chỉnh bản vá","Patch settings"):Choices.GROUPS[group][vi?0:1]);
+        save.setVisibility(index?View.VISIBLE:View.INVISIBLE);
+        content.removeAllViews();
+        LinearLayout card=column();
+        GradientDrawable shape=new GradientDrawable();
+        shape.setColor(surface);
+        shape.setCornerRadius(dp(16));
+        card.setBackground(shape);
+        card.setClipToOutline(true);
+        content.setPadding(dp(16),dp(16),dp(16),dp(32));
+        for (int i=0;i<Choices.GROUPS.length;i++) {
+            if (!index && i!=group) continue;
+            boolean available=i==7 && Settings.hasThemes();
+            for (Choices c:Choices.ALL) if (c.group==i && Settings.available(c)) {
+                available=true;
+                if (!index) item(card,c);
+            }
+            if (!available) continue;
+            if (index) category(card,i);
+            else if (i==7) themes(card);
+        }
+        if (card.getChildCount()==0) content.addView(label(tr("Chưa có bản vá có thể tùy chỉnh.",
+                "No configurable patches installed."),14,muted,false));
+        else content.addView(card,-1,-2);
+        scroll.post(() -> { if (current==group) scroll.scrollTo(0,index?indexY:0); });
+        if (dialog.isShowing()) title.announceForAccessibility(title.getText());
+        update();
+    }
+
+    private void category(LinearLayout card,int group) {
+        LinearLayout row=new LinearLayout(dialog.getContext());
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(58));
+        row.setPadding(dp(16),dp(8),dp(16),dp(8));
+        row.addView(label(Choices.GROUPS[group][vi?0:1],16,ink,false),new LinearLayout.LayoutParams(0,-2,1));
+        if (group==7) {
+            String[] names={tr("Mặc định","Original"),tr("Đen tuyền","Pure black"),tr("Xám tối","Dark gray")};
+            row.addView(label(names[style],14,muted,false));
+        }
+        TextView arrow=label("›",25,muted,false);
+        arrow.setPadding(dp(12),0,0,0);
+        arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(arrow);
+        row.setFocusable(true);
+        row.setOnClickListener(v -> open(group));
+        ripple(row);
+        card.addView(row,-1,-2);
+    }
+
     private static class Api33 {
         static void back(Dialog d,Runnable close) {
             d.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,close::run);
@@ -220,6 +259,7 @@ final class SettingsPage {
     }
     private void leave() {
         if (busy) return;
+        if (current>=0) { open(-1); return; }
         if (pending.equals(original) && style==Settings.theme()) dialog.dismiss(); else confirm(true);
     }
     private TextView action(String title,int color) {
@@ -232,7 +272,7 @@ final class SettingsPage {
         return button;
     }
     private void confirm(boolean leaving) {
-        if (busy) return;
+        if (busy || current>=0) return;
         Dialog prompt=new Dialog(dialog.getContext(),dark?android.R.style.Theme_Material_Dialog_NoActionBar:
                 android.R.style.Theme_Material_Light_Dialog_NoActionBar);
         prompt.setOwnerActivity(activity);
@@ -280,7 +320,6 @@ final class SettingsPage {
     private void commit() {
         busy=true;
         update();
-        for (CompoundButton s:switches) s.setEnabled(false);
         Set<String> next=new HashSet<>(pending);
         new Thread(() -> {
             try {
@@ -295,7 +334,6 @@ final class SettingsPage {
                     if (!dialog.isShowing()) return;
                     busy=false;
                     update();
-                    for (CompoundButton s:switches) s.setEnabled(true);
                     Toast.makeText(activity,tr("Không lưu được. Hãy kiểm tra dung lượng trống.",
                             "Could not save. Check available storage."),Toast.LENGTH_LONG).show();
                 });
