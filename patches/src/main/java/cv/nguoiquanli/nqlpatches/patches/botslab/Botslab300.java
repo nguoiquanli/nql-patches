@@ -486,8 +486,6 @@ public final class Botslab300 {
         color(out,0x3c443dc,2,muted,white);
         color(out,0x3c451a0,4,muted,white);
 
-        // Classic Settings omits Scaffold.backgroundColor. Set field 67 and share
-        // the identical tail of the modern Scaffold constructor, including its return.
         for (int pc:new int[]{0x3bc85fc,0x42ca064}) {
             // Settings and multi-preview have identical Scaffold tails. Populate
             // backgroundColor, then rejoin the common flag stores and return.
@@ -529,7 +527,7 @@ public final class Botslab300 {
         color(out,0x38c1788,0,white,background);
         color(out,0x4403b88,16,white,background);
         // Remove-device footers keep their original red foreground.
-        for (int pc:new int[]{0x437dfc8,0x4513304,0x4575fdc}) color(out,pc,30,white,card);
+        for (int pc:new int[]{0x437dfc8,0x4513304,0x4514574,0x4575fdc,0x4972ad0}) color(out,pc,30,white,card);
         color(out,0x44147bc,1,0x567e0,background);
         color(out,0x44147f8,0,0x567e0,background);
 
