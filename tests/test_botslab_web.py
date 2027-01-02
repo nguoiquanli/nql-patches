@@ -14,19 +14,18 @@ fixture = """
 <button style="background:#00cac4;color:white">Submit</button>
 <img id="paper"><img id="photo"><video></video>
 <script>
+for (const img of document.images) {
+    const canvas=document.createElement('canvas');
+    canvas.width=500;
+    canvas.height=250;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle=img.id==='paper'?'white':'#acd';
+    ctx.fillRect(0,0,500,250);
+    ctx.fillStyle='#555';
+    ctx.fillRect(0,80,380,10);
+    img.src=canvas.toDataURL();
+}
 async function test() {
-    for (const img of document.images) {
-        const canvas=document.createElement('canvas');
-        canvas.width=500;
-        canvas.height=250;
-        const ctx=canvas.getContext('2d');
-        ctx.fillStyle=img.id==='paper'?'white':'#acd';
-        ctx.fillRect(0,0,500,250);
-        ctx.fillStyle='#555';
-        ctx.fillRect(0,80,380,10);
-        img.src=canvas.toDataURL();
-        await img.decode();
-    }
     function apply() { __SCRIPT__ }
     const field=document.createElement('input');
     field.type='password';
@@ -52,7 +51,7 @@ async function test() {
     ];
     document.title=checks.every(Boolean)?'PASS':JSON.stringify(checks);
 }
-test().catch(e=>document.title=String(e));
+window.addEventListener('load', () => test().catch(e=>document.title=String(e)));
 </script>
 """
 with TemporaryDirectory() as tmp:
@@ -62,7 +61,7 @@ with TemporaryDirectory() as tmp:
                         .replace("__BASE__", f"rgb({base}, {base}, {base})")
                         .replace("__CARD__", f"rgb({card}, {card}, {card})"))
         result = subprocess.run([chrome, "--headless", "--disable-gpu", "--disable-background-networking",
-                                 "--user-data-dir="+tmp+"/profile", "--virtual-time-budget=3000",
+                                 "--user-data-dir="+tmp+"/profile"+str(theme),
                                  "--dump-dom", page.as_uri()], capture_output=True, timeout=45, text=True, check=True)
         assert "<title>PASS</title>" in result.stdout, result.stdout[:400]
         print("WebView theme", theme, "OK")

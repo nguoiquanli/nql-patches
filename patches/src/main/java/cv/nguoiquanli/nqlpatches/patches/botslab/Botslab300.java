@@ -518,6 +518,12 @@ public final class Botslab300 {
         color(out,0x47e5a58,16,0x317d8,secondary);
         color(out,0x47e5cfc,1,0x567e0,background);
 
+        // Device name input, rounded device cards and their secondary labels.
+        color(out,0x44e9e60,1,white,card);
+        color(out,0x44ef8d8,0,white,card);
+        color(out,0x44f23c0,0,white,card);
+        color(out,0x44ed1ac,16,darkInk,secondary);
+
         // Flutter also wraps the help document in a white title bar and body.
         color(out,0x38c110c,3,white,card);
         color(out,0x38c1788,0,white,background);
